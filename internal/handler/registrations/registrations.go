@@ -1,7 +1,6 @@
 package registrations
 
 import (
-	"fmt"
 	"net/http"
 )
 
@@ -22,8 +21,7 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 		{
 			output := "Method not allowed, use one of the following methods:\n"
 			output += http.MethodGet + ", " + http.MethodPost + ", " + http.MethodPut + ", " + http.MethodPatch + ", " + http.MethodDelete
-			fmt.Println(output)
-			http.Error(w, "output", http.StatusNotImplemented)
+			http.Error(w, output, http.StatusNotImplemented)
 		}
 	}
 }
