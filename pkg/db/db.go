@@ -45,6 +45,17 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 	return doc, nil
 }
 
+func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
+	iter := client.Collection(collection).Documents(ctx)
+
+	docs, err := iter.GetAll()
+	if err != nil {
+		return nil, err
+	}
+
+	return docs, nil
+}
+
 func DeleteByID(id string, collection string) error {
 	_, err := client.Collection(collection).Doc(id).Delete(ctx)
 

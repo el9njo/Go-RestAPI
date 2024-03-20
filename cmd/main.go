@@ -14,6 +14,7 @@ func main() {
 	err := db.Init()
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)
+		return
 	}
 
 	port := os.Getenv("PORT")
