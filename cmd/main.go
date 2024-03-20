@@ -1,6 +1,7 @@
 package main
 
 import (
+	"assignment-2/internal/db"
 	"assignment-2/internal/handler"
 	"assignment-2/internal/handler/registrations"
 	"log"
@@ -9,6 +10,12 @@ import (
 )
 
 func main() {
+
+	err := db.Init()
+	if err != nil {
+		log.Println("Error initializing database connection: ", err)
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = handler.DEFAULTPORT
