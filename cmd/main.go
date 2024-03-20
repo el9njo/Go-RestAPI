@@ -1,7 +1,7 @@
 package main
 
 import (
-	"assignment-2/internal/db"
+	"assignment-2/pkg/db"
 	"assignment-2/internal/handler"
 	"assignment-2/internal/handler/registrations"
 	"log"

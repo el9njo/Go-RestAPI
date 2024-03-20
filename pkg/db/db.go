@@ -25,7 +25,6 @@ func Init() error {
 
 	// Instantiate client
 	client, err = app.Firestore(ctx)
-
 	// Check whether there is an error when connecting to Firestore
 	if err != nil {
 		log.Println(err)
@@ -46,9 +45,23 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 	return doc, nil
 }
 
-func DeleteByID(id string, collection string) bool {
+func DeleteByID(id string, collection string) error {
+	_, err := client.Collection(collection).Doc(id).Delete(ctx)
 
-	return true
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
+	id, _, err := client.Collection(collection).Add(ctx, entry)
+	if err != nil {
+		return nil, err
+	}
+
+	return id, nil
 }
 
 func CloseDB() error {
