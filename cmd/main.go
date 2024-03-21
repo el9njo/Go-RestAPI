@@ -1,9 +1,10 @@
 package main
 
 import (
-	"assignment-2/pkg/db"
 	"assignment-2/internal/handler"
+	"assignment-2/internal/handler/dashboards"
 	"assignment-2/internal/handler/registrations"
+	"assignment-2/pkg/db"
 	"log"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ func main() {
 	}
 
 	http.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
+	http.HandleFunc(handler.DASHPATH, dashboards.DefaultDashboardHandler)
 
 	log.Println("Listening on port: " + handler.DEFAULTPORT)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
