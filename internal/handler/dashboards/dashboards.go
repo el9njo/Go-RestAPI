@@ -6,9 +6,9 @@ import (
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
-	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -71,6 +71,8 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		IsoCode:       config.IsoCode,
 		LastRetrieval: time.Now(),
 	}
+	dash.Feats.TargetCurrencies = make(map[string]float64)
+
 	features := config.Feature
 	if features.Area || features.Population || features.Capital {
 		tmp := struct {
@@ -88,12 +90,18 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 			Area       float64  `json:"area"`
 			Capital    []string `json:"capital"`
 		}](res.Body, &tmp)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
 
 		if features.Area { //Only way to only do one request to the API, that we could see
 			dash.Feats.Area = tmp.Area
-		} else if features.Population {
+		}
+		if features.Population {
 			dash.Feats.Population = tmp.Population
-		} else {
+		}
+		if features.Capital {
 			dash.Feats.Capital = tmp.Capital[0]
 		}
 		res.Body.Close()
@@ -111,14 +119,98 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		err = customjson.Decode[struct {
 			Mp map[string]interface{} `json:"currencies"`
 		}](res.Body, &cur)
-		fmt.Println(cur)
-		/*
-			tmp := struct {
-				Result string             `json:"result"`
-				Rates  map[string]float64 `json:"rates"`
-				}{}
-		*/
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
+		baseCur := ""
+		for key := range cur.Mp {
+			baseCur = key
+			break
+		}
 
+		tmp := struct {
+			Result string             `json:"result"`
+			Rates  map[string]float64 `json:"rates"`
+		}{}
+		res, err = customhttp.Get(client, handler.CURRENCYAPI+baseCur)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
+		err = customjson.Decode[struct {
+			Result string             `json:"result"`
+			Rates  map[string]float64 `json:"rates"`
+		}](res.Body, &tmp)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
+		if tmp.Result != "success" {
+			// TODO: Handle wrong currency:
+			log.Println("FEIL CURRENCY")
+		}
+		//Close ur eyes, ugly code ahead.
+		for key := range tmp.Rates {
+			for _, val := range features.TargetCurrencies {
+				if key == val {
+					dash.Feats.TargetCurrencies[key] = tmp.Rates[key]
+				}
+			}
+		}
+		res.Body.Close()
+	}
+
+	coords := struct {
+		Latlng []float64 `json:"latlng"`
+	}{}
+	res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=latlng")
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	err = customjson.Decode[struct {
+		Latlng []float64 `json:"latlng"`
+	}](res.Body, &coords)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+
+	if features.Coordinates {
+		dash.Feats.Coordinates = make(map[string]float64)
+		dash.Feats.Coordinates["lat"] = coords.Latlng[0]
+		dash.Feats.Coordinates["lon"] = coords.Latlng[1]
+	}
+
+	res.Body.Close()
+
+	if features.Precipiation || features.Temperature {
+		tmp := struct {
+			Current map[string]interface{} `json:"current"`
+		}{}
+		params := "?latitude=" + strconv.Itoa(int(coords.Latlng[0]))
+		params += "&longitude=" + strconv.Itoa(int(coords.Latlng[1]))
+		params += "&current=temperature_2m,precipitation"
+		res, err := customhttp.Get(client, handler.WEATHERAPI+params)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
+		err = customjson.Decode[struct {
+			Current map[string]interface{} `json:"current"`
+		}](res.Body,&tmp)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+		}
+
+		if features.Precipiation {
+			dash.Feats.Precipiation = tmp.Current["precipitation"].(float64)
+		}
+		if features.Temperature {
+			dash.Feats.Temperature = tmp.Current["temperature_2m"].(float64)
+		}
 	}
 
 	return dash
