@@ -7,7 +7,7 @@ type Configuration struct {
 	Id 			int64						`json:"id,omitempty"`
 	Country 	string 						`json:"country,omitempty"`
 	IsoCode 	string 						`json:"isoCode,omitempty"`
-	Feature 	map[string]interface{} 		`json:"features"`
+	Feature 	Features			 		`json:"features"`
 	LastChange  time.Time					`json:"lastChange,omitempty"`
 }
 

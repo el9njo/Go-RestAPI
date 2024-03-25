@@ -1,12 +1,12 @@
 package dashboards
 
 import (
+	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
-	"fmt"
-	//"assignment-2/internal/handler"
-	//"assignment-2/pkg/customhttp"
+	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -32,17 +32,37 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 		//TODO: do something else
 	}
 	m := doc.Data()
-	config := model.Configuration{
-		Id:         m["Id"].(int64),
-		Country:    m["Country"].(string),
-		IsoCode:    m["IsoCode"].(string),
-		Feature:    m["Feature"].(map[string]interface{}),
-		LastChange: m["LastChange"].(time.Time),
-	}
+	config := buildConfig(m)
+
 	resp := buildDashboard(config, &client)
 
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
+
+}
+
+func buildConfig(mp map[string]interface{}) model.Configuration {
+	config := model.Configuration{
+		Id:         mp["Id"].(int64),
+		Country:    mp["Country"].(string),
+		IsoCode:    mp["IsoCode"].(string),
+		LastChange: mp["LastChange"].(time.Time),
+	}
+
+	feats := mp["Feature"].(map[string]interface{})
+	config.Feature.Temperature = feats["Temperature"].(bool)
+	config.Feature.Precipiation = feats["Precipiation"].(bool)
+	config.Feature.Capital = feats["Capital"].(bool)
+	config.Feature.Coordinates = feats["Coordinates"].(bool)
+	config.Feature.Population = feats["Population"].(bool)
+	config.Feature.Area = feats["Area"].(bool)
+
+	currencies := feats["TargetCurrencies"].([]interface{})
+	for _, currency := range currencies {
+		config.Feature.TargetCurrencies = append(config.Feature.TargetCurrencies, currency.(string))
+	}
+
+	return config
 }
 
 func buildDashboard(config model.Configuration, client *http.Client) model.Dashboard {
@@ -51,30 +71,55 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		IsoCode:       config.IsoCode,
 		LastRetrieval: time.Now(),
 	}
-	features := model.Features{
-		Temperature: config.Feature["Temperature"].(bool),
-		Precipiation: config.Feature["Precipiation"].(bool),
-		Capital: config.Feature["Capital"].(bool),
-		Coordinates: config.Feature["Coordinates"].(bool),
-		Population: config.Feature["Population"].(bool),
-		Area: config.Feature["Area"].(bool),
-		TargetCurrencies: config.Feature["TargetCurrencies"].([]string),
-	}
-	fmt.Println(features)
-	/*
-		if features.Area {
-			res, err := customhttp.Get(client, handler.COUNTRIESAPI+"/alpha/"+dash.IsoCode+"?fields=population")
-			if err != nil {
-				log.Println(err)
-				dash.Feats.Area = 0.0
-			}
-			err = customjson.Decode[float64](res.Body, &dash.Feats.Area)
-			if err != nil {
-				log.Println(err)
-				dash.Feats.Area = 0.0
-			}
+	features := config.Feature
+	if features.Area || features.Population || features.Capital {
+		tmp := struct {
+			Population int      `json:"population"`
+			Area       float64  `json:"area"`
+			Capital    []string `json:"capital"`
+		}{}
+		res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital")
+		if err != nil {
+			log.Println(err)
+			//TODO: something else here
 		}
-	*/
+		err = customjson.Decode[struct { // Declares what type the function should expect
+			Population int      `json:"population"`
+			Area       float64  `json:"area"`
+			Capital    []string `json:"capital"`
+		}](res.Body, &tmp)
+
+		if features.Area { //Only way to only do one request to the API, that we could see
+			dash.Feats.Area = tmp.Area
+		} else if features.Population {
+			dash.Feats.Population = tmp.Population
+		} else {
+			dash.Feats.Capital = tmp.Capital[0]
+		}
+		res.Body.Close()
+	}
+
+	if len(features.TargetCurrencies) > 0 {
+		cur := struct {
+			Mp map[string]interface{} `json:"currencies"`
+		}{}
+		res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=currencies")
+		if err != nil {
+			log.Println(err)
+			//TODO: Handle Error
+		}
+		err = customjson.Decode[struct {
+			Mp map[string]interface{} `json:"currencies"`
+		}](res.Body, &cur)
+		fmt.Println(cur)
+		/*
+			tmp := struct {
+				Result string             `json:"result"`
+				Rates  map[string]float64 `json:"rates"`
+				}{}
+		*/
+
+	}
 
 	return dash
 }

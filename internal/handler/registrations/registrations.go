@@ -1,7 +1,12 @@
 package registrations
 
 import (
+	"assignment-2/internal/model"
+	"assignment-2/pkg/customjson"
+	"assignment-2/pkg/db"
+	"log"
 	"net/http"
+	"time"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +36,16 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
+	config := model.Configuration{}
 
+	err := customjson.Decode(r.Body, &config)
+	if err != nil {
+		log.Println(err)
+	}
+	config.Id = 2
+	config.LastChange = time.Now()
+
+	db.AddDocument(config, model.REGCOLLECTION)
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
