@@ -71,14 +71,32 @@ func DeleteByID(id string, collection string) error {
 	return nil
 }
 
-func AddDocument(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
+func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
+	docRef := client.Collection(collection).Doc(docID)
+	_, err := docRef.Create(ctx, entry)
+	if err != nil {
+		return nil, err
+	}
+
+	return docRef, nil
+}
+
+func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
 	id, _, err := client.Collection(collection).Add(ctx, entry)
-	id.ID = docID
+
 	if err != nil {
 		return nil, err
 	}
 
 	return id, nil
+}
+
+func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
+	_, err := ref.Set(ctx, entry)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func CloseDB() error {

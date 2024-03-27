@@ -38,8 +38,8 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ") // retrieves id, and trims any spaces
-
-	if id == "" {
+	w.Header().Set("content-type", "application/json")
+	if id != "" {
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
 		if err != nil {
 			log.Println(err)
@@ -74,7 +74,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	docs,err := db.GetAllInCollection(model.REGCOLLECTION)
+	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -90,7 +90,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db.AddDocument(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
+	db.AddDocumentWithId(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +114,8 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	m := doc.Data()
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
-	if err := doc.DataTo(newConfig); err != nil {
+
+	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
 		log.Println(err)
 		//TODO: handle error, doc does not exist
 		return
