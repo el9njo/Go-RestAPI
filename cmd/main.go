@@ -10,8 +10,13 @@ import (
 	"os"
 )
 
-func main() {
+type MyObject struct {
+	Field1 bool `json:"field1" validate:"required"`
+	Field2 bool `json:"field2" validate:"required"`
+	// Add more fields as necessary
+}
 
+func main() {
 	err := db.Init()
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)

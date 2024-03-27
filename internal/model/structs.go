@@ -1,6 +1,8 @@
 package model
 
-import "time"
+import (
+	"time"
+)
 
 // representing a configuration of a dashboard
 type Configuration struct {

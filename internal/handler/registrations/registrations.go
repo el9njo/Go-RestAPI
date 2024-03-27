@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/go-playground/validator/v10"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +76,11 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	config.Id = 2
 	config.LastChange = time.Now()
 
+	if !ValidateJSON(config) {
+		log.Println("could not validate json object")
+		return
+	}
+
 	db.AddDocument(config, model.REGCOLLECTION)
 }
 
@@ -105,6 +112,20 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func ValidateJSON(obj model.Configuration) bool {
+	if obj.Country == "" && obj.IsoCode == "" {
+		return false
+	}
+
+	validate := validator.New()
+	err := validate.StructExcept(obj, "Id", "LastChange")
+	if err != nil {
+		log.Println(err)
+		return false
+	}
+	return true
 }
 
 func handlePatch(w http.ResponseWriter, r *http.Request) {
