@@ -71,8 +71,9 @@ func DeleteByID(id string, collection string) error {
 	return nil
 }
 
-func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
+func AddDocument(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
 	id, _, err := client.Collection(collection).Add(ctx, entry)
+	id.ID = docID
 	if err != nil {
 		return nil, err
 	}

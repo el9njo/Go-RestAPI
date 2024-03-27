@@ -7,6 +7,7 @@ import (
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -73,7 +74,15 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	config.Id = 2
+	docs,err := db.GetAllInCollection(model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+
+	lastId := len(docs)
+	config.Id = int64(lastId) + 1
 	config.LastChange = time.Now()
 
 	if !ValidateJSON(config) {
@@ -81,7 +90,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db.AddDocument(config, model.REGCOLLECTION)
+	db.AddDocument(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
