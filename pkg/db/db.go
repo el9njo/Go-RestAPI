@@ -2,11 +2,14 @@ package db
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"cloud.google.com/go/firestore"
 	firebase "firebase.google.com/go"
 	"google.golang.org/api/option"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var ctx context.Context
@@ -40,6 +43,8 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 	doc, err := res.Get(ctx)
 	if err != nil {
 		return nil, err
+	} else if status.Code(err) == codes.NotFound {
+		return nil, errors.New("no document with id of: " + id)
 	}
 
 	return doc, nil

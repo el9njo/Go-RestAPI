@@ -30,6 +30,7 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 		//TODO: do something else
+		return
 	}
 	m := doc.Data()
 	config := buildConfig(m)
