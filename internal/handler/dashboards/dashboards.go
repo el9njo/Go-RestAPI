@@ -33,7 +33,7 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := doc.Data()
-	config := buildConfig(m)
+	config := BuildConfig(m)
 
 	resp := buildDashboard(config, &client)
 
@@ -42,7 +42,7 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 
 }
 
-func buildConfig(mp map[string]interface{}) model.Configuration {
+func BuildConfig(mp map[string]interface{}) model.Configuration {
 	config := model.Configuration{
 		Id:         mp["Id"].(int64),
 		Country:    mp["Country"].(string),
@@ -200,7 +200,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		}
 		err = customjson.Decode[struct {
 			Current map[string]interface{} `json:"current"`
-		}](res.Body,&tmp)
+		}](res.Body, &tmp)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error

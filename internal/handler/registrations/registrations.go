@@ -1,11 +1,13 @@
 package registrations
 
 import (
+	"assignment-2/internal/handler/dashboards"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -32,7 +34,34 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
+	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ") // retrieves id, and trims any spaces
 
+	if id == "" {
+		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+			return
+		}
+
+		m := doc.Data()
+		config := dashboards.BuildConfig(m)
+		customjson.Encode(w, &config)
+		return
+	}
+
+	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+	configs := make([]model.Configuration, 0)
+	for _, doc := range docs {
+		config := dashboards.BuildConfig(doc.Data())
+		configs = append(configs, config)
+	}
+	customjson.Encode[[]model.Configuration](w, &configs)
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +78,33 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
+	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
+	if id == "" {
+		http.Error(w, "provide an id for the endpoint, or use"+http.MethodPost+"to add new config", http.StatusBadRequest)
+		return
+	}
+	newConfig := model.Configuration{}
+	err := customjson.Decode(r.Body, &newConfig)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	m := doc.Data()
+	newConfig.Id = m["Id"].(int64)
+	newConfig.LastChange = time.Now()
+	if err := doc.DataTo(newConfig); err != nil {
+		log.Println(err)
+		//TODO: handle error, doc does not exist
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func handlePatch(w http.ResponseWriter, r *http.Request) {
