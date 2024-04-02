@@ -91,13 +91,25 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db.AddDocumentWithId(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
+	tmp := struct {
+		Id         string    `json:"id"`
+		LastChange time.Time `json:"lastChange"`
+	}{
+		Id:         strconv.Itoa(int(config.Id)),
+		LastChange: config.LastChange,
+	}
+
+	customjson.Encode[struct {
+		Id         string    `json:"id"`
+		LastChange time.Time `json:"lastChange"`
+	}](w, &tmp)
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id == "" {
-		http.Error(w, "provide an id for the endpoint, or use"+http.MethodPost+"to add new config", http.StatusBadRequest)
+		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
 		return
 	}
 	newConfig := model.Configuration{}
