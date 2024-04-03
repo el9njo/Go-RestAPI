@@ -31,7 +31,7 @@ func setResult(result *model.StatusResponse) {
 	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
 	//result.NotificationDB = getEndpointStatusCode(handler.NOTIFPATH)
-	result.Webhooks = float64(length)
+	result.Webhooks = (length)
 	result.Uptime = time.Since(StartTime).String()
 	result.Version = handler.VERSION
 }
