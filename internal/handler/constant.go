@@ -9,3 +9,7 @@ const REGPATH = ROOTPATH + "registrations/"
 const DASHPATH = ROOTPATH + "dashboards/"
 const NOTIFPATH = ROOTPATH + "notifications/"
 const STATUSPATH = ROOTPATH + "status/"
+
+const COUNTRIESAPI = "http://129.241.150.113:8080/v3.1/"
+const CURRENCYAPI = "http://129.241.150.113:9090/currency/"
+const WEATHERAPI = "https://api.open-meteo.com/v1/forecast"
