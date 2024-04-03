@@ -3,7 +3,9 @@ package status
 import (
 	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
+	"assignment-2/pkg/db"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -18,10 +20,18 @@ func GetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func setResult(result *model.StatusResponse) {
+	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		fmt.Println("Error fetching number of webhooks", err)
+		return
+	}
+	length := len(docs)
+
 	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
 	//result.NotificationDB = getEndpointStatusCode(handler.NOTIFPATH)
+	result.Webhooks = float64(length)
 	result.Uptime = time.Since(StartTime).String()
 	result.Version = handler.VERSION
 }
