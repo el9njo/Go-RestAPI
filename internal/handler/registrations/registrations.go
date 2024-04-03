@@ -37,7 +37,7 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ") // retrieves id, and trims any spaces
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
@@ -106,7 +106,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
@@ -155,5 +155,17 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
+	err := db.DeleteByID(id,model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func getIdFromUrl(url string) string {
+	return strings.Trim(strings.Split(url, "/")[4], " ")
 }
