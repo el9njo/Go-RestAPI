@@ -1,7 +1,17 @@
 package registrations
 
 import (
+	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/model"
+	"assignment-2/pkg/customjson"
+	"assignment-2/pkg/db"
+	"log"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-playground/validator/v10"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -27,15 +37,117 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	w.Header().Set("content-type", "application/json")
+	if id != "" {
+		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+			return
+		}
 
+		m := doc.Data()
+		config := dashboards.BuildConfig(m)
+		customjson.Encode(w, &config)
+		return
+	}
+
+	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+	configs := make([]model.Configuration, 0)
+	for _, doc := range docs {
+		config := dashboards.BuildConfig(doc.Data())
+		configs = append(configs, config)
+	}
+	customjson.Encode[[]model.Configuration](w, &configs)
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
+	config := model.Configuration{}
 
+	err := customjson.Decode(r.Body, &config)
+	if err != nil {
+		log.Println(err)
+	}
+	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+
+	lastId := len(docs)
+	config.Id = int64(lastId) + 1
+	config.LastChange = time.Now()
+
+	if !ValidateJSON(config) {
+		log.Println("could not validate json object")
+		return
+	}
+
+	db.AddDocumentWithId(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
+	tmp := struct {
+		Id         string    `json:"id"`
+		LastChange time.Time `json:"lastChange"`
+	}{
+		Id:         strconv.Itoa(int(config.Id)),
+		LastChange: config.LastChange,
+	}
+
+	customjson.Encode[struct {
+		Id         string    `json:"id"`
+		LastChange time.Time `json:"lastChange"`
+	}](w, &tmp)
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
+	if id == "" {
+		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
+		return
+	}
+	newConfig := model.Configuration{}
+	err := customjson.Decode(r.Body, &newConfig)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	m := doc.Data()
+	newConfig.Id = m["Id"].(int64)
+	newConfig.LastChange = time.Now()
+
+	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
+		log.Println(err)
+		//TODO: handle error, doc does not exist
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func ValidateJSON(obj model.Configuration) bool {
+	if obj.Country == "" && obj.IsoCode == "" {
+		return false
+	}
+
+	validate := validator.New()
+	err := validate.StructExcept(obj, "Id", "LastChange")
+	if err != nil {
+		log.Println(err)
+		return false
+	}
+	return true
 }
 
 func handlePatch(w http.ResponseWriter, r *http.Request) {
@@ -43,5 +155,17 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
+	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
+	err := db.DeleteByID(id,model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func getIdFromUrl(url string) string {
+	return strings.Trim(strings.Split(url, "/")[4], " ")
 }

@@ -1,18 +1,24 @@
 package cache
 
 import (
-	"log"
+	//"log"
 	"sync"
 	"time"
 )
+
+type Cache struct {
+	Cache        map[string]interface{}
+	Log          []string
+	cLock        sync.Mutex
+	lLock		 sync.Mutex	
+	SignalPurged chan bool
+}
 
 const MAXENTRIES = 50
 const LOGLENGTH = 100
 const PURGEINTERVAL = time.Hour * 24
 
-var SignalPurged = make(chan bool)
-var mutex = sync.Mutex{}
-var purge = sync.Mutex{}
+//var purge = sync.Mutex{}
 
 func New(signalPurge bool) (map[string]interface{}, []string) {
 	cache := make(map[string]interface{})
@@ -20,25 +26,32 @@ func New(signalPurge bool) (map[string]interface{}, []string) {
 	go func(signal bool) {
 		for {
 			time.Sleep(PURGEINTERVAL)
-			purge.Lock()
-			PurgeCache(cache) // Purges the cache after every PURGEINTERVAL
-			if signal {
-				SignalPurged <- true
-				log.Println("Purged the cache")
-			}
-			purge.Unlock()
+			//purge.Lock()
+			//PurgeCache(cache) // Purges the cache after every PURGEINTERVAL
+			//			if signal {
+			//				SignalPurged <- true
+			//				log.Println("Purged the cache")
+			//			}
+			//purge.Unlock()
 		}
 	}(signalPurge)
 
 	return cache, make([]string, 0)
 }
 
+func (c *Cache) Init() {
+	c.Cache = make(map[string]interface{})
+	c.Log = make([]string, 0)
+	c.SignalPurged = make(chan bool)
+	c.cLock = sync.Mutex{}
+}
+
 // Gets item from the cache, and logs the event
-func Get(cache map[string]interface{}, key string, log *[]string) (interface{}, bool) {
-	mutex.Lock()
-	defer mutex.Unlock()
-	if val, ok := cache[key]; ok {
-		Log(log, key)
+func (c *Cache) Get(key string) (interface{}, bool) {
+	c.cLock.Lock()
+	defer c.cLock.Unlock()
+	if val, ok := c.Cache[key]; ok {
+		c.Logs(key)
 		return val, true
 	}
 
@@ -46,13 +59,13 @@ func Get(cache map[string]interface{}, key string, log *[]string) (interface{}, 
 }
 
 // Gets multiple entries from the cache, and returns misses. Used for bigger cache searches, or when you want more than one value back
-func GetMultiple(cache map[string]interface{}, keys []string, log *[]string) ([]interface{}, []string) {
+func (c *Cache) GetMultiple(keys []string) ([]interface{}, []string) {
 	entries := make([]interface{}, 0)
 	misses := make([]string, 0)
 
 	for _, key := range keys {
-		if entry, ok := Get(cache, key, log); ok {
-			Log(log, key)
+		if entry, ok := c.Get(key); ok {
+			c.Logs(key)
 			entries = append(entries, entry)
 		} else {
 			misses = append(misses, key)
@@ -62,52 +75,55 @@ func GetMultiple(cache map[string]interface{}, keys []string, log *[]string) ([]
 	return entries, misses
 }
 
-func Log(log *[]string, key string) {
-
-	if len(*log) == LOGLENGTH {
-		*log = (*log)[1:] //removes the 0th element of the slice
+func (c *Cache) Logs(key string) {
+	c.lLock.Lock()
+	defer c.lLock.Unlock()
+	if len(c.Log) == LOGLENGTH {
+		c.Log = c.Log[1:] //removes the 0th element of the slice
 	}
-	*log = append(*log, key)
+	c.Log = append(c.Log, key)
 }
 
 // Deletes item from cache by passing reference of cache
-func Delete(cache map[string]interface{}, key string) {
-	mutex.Lock()
-	defer mutex.Unlock()
-	delete(cache, key)
+func (c *Cache) Delete(key string) {
+	c.cLock.Lock()
+	defer c.cLock.Unlock()
+	delete(c.Cache, key)
 }
 
 // Puts a new item inside the cache
-func Put(cache map[string]interface{}, key string, newEntry interface{}, log []string) {
-	if len(cache) == MAXENTRIES {
-		removeLeastUsed(cache, log)
+func (c *Cache) Put(key string, newEntry interface{}) {
+	if len(c.Cache) == MAXENTRIES {
+		removeLeastUsed(c)
 	}
-	mutex.Lock()
-	cache[key] = newEntry
-	mutex.Unlock()
+
+	c.cLock.Lock()
+	defer c.cLock.Unlock()
+
+	c.Cache[key] = newEntry
 }
 
 // removes all the least used entries in the cache
-func removeLeastUsed(cache map[string]interface{}, log []string) {
+func removeLeastUsed(cache *Cache) {
 	mp := make(map[string]int)
 	least := MAXENTRIES + 1
 	index := ""
 
-	for _, key := range log {
+	for _, key := range cache.Log {
 		mp[key]++
 	}
 
 	//removes any entries that are not used at all lately
-	for key := range cache {
+	for key := range cache.Cache {
 		found := false
-		for _, lastKey := range log {
+		for _, lastKey := range cache.Log {
 			if key == lastKey {
 				found = true
 				break
 			}
 		}
 		if !found {
-			Delete(cache, key)
+			cache.Delete(key)
 		}
 	}
 	//Finds the least used entry
@@ -117,11 +133,11 @@ func removeLeastUsed(cache map[string]interface{}, log []string) {
 			index = key
 		}
 	}
-	Delete(cache, index)
+	cache.Delete(index)
 }
 
-func PurgeCache(cache map[string]interface{}) {
+func (c *Cache) PurgeCache(cache map[string]interface{}) {
 	for key := range cache {
-		Delete(cache, key)
+		c.Delete(key)
 	}
 }

@@ -1,10 +1,12 @@
 package model
 
-import "time"
+import (
+	"time"
+)
 
 // representing a configuration of a dashboard
 type Configuration struct {
-	Id         int       `json:"id,omitempty"`
+	Id         int64     `json:"id,omitempty"`
 	Country    string    `json:"country,omitempty"`
 	IsoCode    string    `json:"isoCode,omitempty"`
 	Feature    Features  `json:"features"`
@@ -30,4 +32,21 @@ type StatusResponse struct {
 	Webhooks       int    `json:"webhooks"`
 	Version        string `json:"version"`
 	Uptime         string `json:"uptime"`
+
+// representing the dashboard response
+type Dashboard struct {
+	Country       string    `json:"country,omitempty"`
+	IsoCode       string    `json:"isoCode,omitempty"`
+	Feats         Feats     `json:"features"`
+	LastRetrieval time.Time `json:"lastRetrieval"`
+}
+
+type Feats struct {
+	Temperature      float64            `json:"temperature,omitempty"`
+	Precipiation     float64            `json:"precipiation,omitempty"`
+	Capital          string             `json:"capital,omitempty"`
+	Coordinates      map[string]float64 `json:"coordinates,omitempty"`
+	Population       int                `json:"population,omitempty"`
+	Area             float64            `json:"area,omitempty"`
+	TargetCurrencies map[string]float64 `json:"targetCurrencies,omitempty"`
 }
