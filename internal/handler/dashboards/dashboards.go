@@ -26,6 +26,10 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	client := http.Client{}
 	id := strings.Split(r.URL.Path, "/")[4] //retrieves id from URL
 
+	if id == "" {
+		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
+		return
+	}
 	doc, err := db.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
 	if err != nil {
 		log.Println(err)
@@ -66,6 +70,22 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 	return config
 }
 
+func countriesResponse() []struct {
+	Population int                    `json:"population"`
+	Area       float64                `json:"area"`
+	Capital    []string               `json:"capital"`
+	IsoCode    string                 `json:"cca2"`
+	Name       map[string]interface{} `json:"name"`
+} {
+	return []struct {
+		Population int                    `json:"population"`
+		Area       float64                `json:"area"`
+		Capital    []string               `json:"capital"`
+		IsoCode    string                 `json:"cca2"`
+		Name       map[string]interface{} `json:"name"`
+	}{}
+}
+
 func buildDashboard(config model.Configuration, client *http.Client) model.Dashboard {
 	dash := model.Dashboard{
 		Country:       config.Country,
@@ -76,34 +96,50 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 
 	features := config.Feature
 	if features.Area || features.Population || features.Capital {
-		tmp := struct {
-			Population int      `json:"population"`
-			Area       float64  `json:"area"`
-			Capital    []string `json:"capital"`
-		}{}
-		res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital")
+		tmp := countriesResponse()
+		res := &http.Response{}
+		var err error
+
+		//search with country name instead when isocode is omitted
+		if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
+			res, err = customhttp.Get(client, handler.COUNTRIESAPI+"name/"+dash.Country+"?fields=population,area,capital,cca2,name")
+		} else {
+			res, err = customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
+		}
 		if err != nil {
 			log.Println(err)
 			//TODO: something else here
 		}
-		err = customjson.Decode[struct { // Declares what type the function should expect
-			Population int      `json:"population"`
-			Area       float64  `json:"area"`
-			Capital    []string `json:"capital"`
-		}](res.Body, &tmp)
+		// TODO: refactor from 114 to 131, countries api responds with array when querying with name instead of alpha
+		stupidAPI := struct {
+			Population int                    `json:"population"`
+			Area       float64                `json:"area"`
+			Capital    []string               `json:"capital"`
+			IsoCode    string                 `json:"cca2"`
+			Name       map[string]interface{} `json:"name"`
+		}{}
+
+		if dash.IsoCode == "" {
+			err = customjson.Decode(res.Body, &tmp)
+			stupidAPI = tmp[0]
+		} else {
+			err = customjson.Decode(res.Body, &stupidAPI)
+		}
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
 		}
 
+		dash.IsoCode = stupidAPI.IsoCode
+		dash.Country = stupidAPI.Name["common"].(string)
 		if features.Area { //Only way to only do one request to the API, that we could see
-			dash.Feats.Area = tmp.Area
+			dash.Feats.Area = stupidAPI.Area
 		}
 		if features.Population {
-			dash.Feats.Population = tmp.Population
+			dash.Feats.Population = stupidAPI.Population
 		}
 		if features.Capital {
-			dash.Feats.Capital = tmp.Capital[0]
+			dash.Feats.Capital = stupidAPI.Capital[0]
 		}
 		res.Body.Close()
 	}
