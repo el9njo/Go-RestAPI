@@ -3,6 +3,7 @@ package main
 import (
 	"assignment-2/internal/handler"
 	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/handler/registrations"
 	"assignment-2/internal/handler/status"
 	"assignment-2/pkg/db"
@@ -29,6 +30,7 @@ func main() {
 
 	http.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
 	http.HandleFunc(handler.DASHPATH, dashboards.DefaultDashboardHandler)
+	http.HandleFunc(handler.NOTIFPATH, notifications.DefaultNotificationHandler)
 
 	http.HandleFunc(handler.STATUSPATH, status.GetStatus)
 
