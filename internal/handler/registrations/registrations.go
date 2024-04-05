@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/go-playground/validator/v10"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +125,10 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
+	if !ValidateJSON(newConfig) {
+		log.Println("Could not validate configuration")
+	}
+
 	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
 		log.Println(err)
 		//TODO: handle error, doc does not exist
@@ -140,13 +142,10 @@ func ValidateJSON(obj model.Configuration) bool {
 	if obj.Country == "" && obj.IsoCode == "" {
 		return false
 	}
-
-	validate := validator.New()
-	err := validate.StructExcept(obj, "Id", "LastChange")
-	if err != nil {
-		log.Println(err)
+	if len(obj.Feature.TargetCurrencies) == 0 {
 		return false
 	}
+
 	return true
 }
 
@@ -157,7 +156,7 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
-	err := db.DeleteByID(id,model.REGCOLLECTION)
+	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error

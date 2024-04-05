@@ -110,7 +110,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 			log.Println(err)
 			//TODO: something else here
 		}
-		// TODO: refactor from 114 to 131, countries api responds with array when querying with name instead of alpha
+		// TODO: refactor from 114 to 145, countries api responds with array when querying with name instead of alpha
 		stupidAPI := struct {
 			Population int                    `json:"population"`
 			Area       float64                `json:"area"`
