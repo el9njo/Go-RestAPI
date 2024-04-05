@@ -1,9 +1,16 @@
 package notifications
 
 import (
+	"assignment-2/internal/model"
+	"encoding/json"
+	"fmt"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 )
+
+var webhooks = []model.WebhookRegistration{}
 
 func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -26,8 +33,7 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 func handleGet(w http.ResponseWriter, r *http.Request) {
 
 	// /dashboard/v1/notifications/{id}
-	urlPath := strings.Split(r.URL.Path, "/")
-	id := urlPath[3]
+	id := strings.Split(r.URL.Path, "/")[4]
 
 	if id != "" {
 
@@ -37,7 +43,22 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
+	// Expects incoming body in terms of WebhookRegistration struct
+	webhook := model.WebhookRegistration{
+		Id: "testid" + strconv.Itoa(len(webhooks)),
+	}
+	err := json.NewDecoder(r.Body).Decode(&webhook)
+	if err != nil {
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusBadRequest)
+	}
+	webhooks = append(webhooks, webhook)
+	// Note: Approach does not guarantee persistence or permanence of resource id (for CRUD)
+	log.Println("Webhook " + webhook.Url + " has been registered.")
+	// Print index of recorded webhook as response - note: in practice you would return some unique identifier, not exposing DB internals
+	http.Error(w, webhook.Id, http.StatusCreated)
 
+	//fmt.Println(webhook)
+	fmt.Println(webhooks)
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
