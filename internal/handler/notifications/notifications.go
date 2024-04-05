@@ -1,6 +1,9 @@
 package notifications
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -22,6 +25,15 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
 
+	// /dashboard/v1/notifications/{id}
+	urlPath := strings.Split(r.URL.Path, "/")
+	id := urlPath[3]
+
+	if id != "" {
+
+	} else {
+
+	}
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
