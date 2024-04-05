@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"assignment-2/internal/model"
+	"assignment-2/pkg/customjson"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -36,9 +37,15 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	id := strings.Split(r.URL.Path, "/")[4]
 
 	if id != "" {
-
+		for _, val := range webhooks {
+			if val.Id == id {
+				customjson.Encode[model.WebhookRegistration](w, &val)
+			}
+		}
 	} else {
-
+		for _, val := range webhooks {
+			customjson.Encode[model.WebhookRegistration](w, &val)
+		}
 	}
 }
 
