@@ -32,6 +32,7 @@ type StatusResponse struct {
 	Webhooks       int    `json:"webhooks"`
 	Version        string `json:"version"`
 	Uptime         string `json:"uptime"`
+}
 
 // representing the dashboard response
 type Dashboard struct {
