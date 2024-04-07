@@ -69,5 +69,18 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
+	id := strings.Split(r.URL.Path, "/")[4]
 
+	if id != "" {
+		newLength := 0
+		for index, val := range webhooks {
+			if id != val.Id {
+				webhooks[newLength] = webhooks[index]
+				newLength++
+			}
+		}
+		webhooks = webhooks[:newLength]
+	} else {
+		fmt.Println("No id given")
+	}
 }
