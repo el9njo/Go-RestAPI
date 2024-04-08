@@ -45,9 +45,9 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		for _, val := range webhooks {
-			customjson.Encode[model.WebhookRegistration](w, &val)
-		}
+		//for _, val := range webhooks {
+		customjson.Encode[[]model.WebhookRegistration](w, &webhooks)
+		//}
 	}
 }
 
