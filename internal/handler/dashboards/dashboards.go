@@ -13,16 +13,18 @@ import (
 	"time"
 )
 
-func DefaultDashboardHandler(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		handleDashboardGet(w, r)
-	default:
-		http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
-	}
+func DefaultDashboardHandler(client http.Client) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request){
+		switch r.Method {
+		case http.MethodGet:
+			HandleDashboardGet(w, r)
+		default:
+			http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
+		}
+	}	
 }
 
-func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
+func HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	client := http.Client{}
 	id := strings.Split(r.URL.Path, "/")[4] //retrieves id from URL
 

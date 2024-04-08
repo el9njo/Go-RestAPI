@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+var client http.Client
+
 func main() {
 	err := db.Init()
 	if err != nil {
@@ -28,7 +30,7 @@ func main() {
 	status.StartTime = time.Now()
 
 	http.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
-	http.HandleFunc(handler.DASHPATH, dashboards.DefaultDashboardHandler)
+	http.HandleFunc(handler.DASHPATH, dashboards.DefaultDashboardHandler(client))
 
 	http.HandleFunc(handler.STATUSPATH, status.GetStatus)
 
