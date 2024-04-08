@@ -10,37 +10,53 @@ import (
 	"google.golang.org/api/option"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	mockfs "github.com/weathersource/go-mockfs"
 )
 
-var ctx context.Context
-var client *firestore.Client
+type DBContext struct {
+	ctx    context.Context
+	client *firestore.Client
+}
 
-func Init() error {
+var DB DBContext
+
+func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
 	// Firebase initialisation
-	ctx = context.Background()
+	if !testing {
 
-	sa := option.WithCredentialsFile("./service-account.json")
-	app, err := firebase.NewApp(ctx, nil, sa)
-	if err != nil {
-		log.Println(err)
-		return err
+		DB.ctx = context.Background()
+
+		sa := option.WithCredentialsFile("./service-account.json")
+		app, err := firebase.NewApp(DB.ctx, nil, sa)
+		if err != nil {
+			log.Println(err)
+			return nil, nil, err
+		}
+
+		// Instantiate client
+		DB.client, err = app.Firestore(DB.ctx)
+		// Check whether there is an error when connecting to Firestore
+		if err != nil {
+			log.Println(err)
+			return nil, nil, err
+		}
+		return &DB, nil, nil
 	}
 
-	// Instantiate client
-	client, err = app.Firestore(ctx)
-	// Check whether there is an error when connecting to Firestore
+	mockclient, server, err := mockfs.New()
 	if err != nil {
 		log.Println(err)
-		return err
 	}
+	DB.client = mockclient
 
-	return nil
+	return &DB, server, nil
 }
 
 func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
-	res := client.Collection(collection).Doc(id)
+	res := DB.client.Collection(collection).Doc(id)
 
-	doc, err := res.Get(ctx)
+	doc, err := res.Get(DB.ctx)
 	if err != nil {
 		return nil, err
 	} else if status.Code(err) == codes.NotFound {
@@ -51,7 +67,7 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 }
 
 func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
-	iter := client.Collection(collection).Documents(ctx)
+	iter := DB.client.Collection(collection).Documents(DB.ctx)
 
 	docs, err := iter.GetAll()
 	if err != nil {
@@ -62,7 +78,7 @@ func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error
 }
 
 func DeleteByID(id string, collection string) error {
-	_, err := client.Collection(collection).Doc(id).Delete(ctx)
+	_, err := DB.client.Collection(collection).Doc(id).Delete(DB.ctx)
 
 	if err != nil {
 		return err
@@ -72,8 +88,8 @@ func DeleteByID(id string, collection string) error {
 }
 
 func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
-	docRef := client.Collection(collection).Doc(docID)
-	_, err := docRef.Create(ctx, entry)
+	docRef := DB.client.Collection(collection).Doc(docID)
+	_, err := docRef.Create(DB.ctx, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +98,7 @@ func AddDocumentWithId(entry interface{}, collection string, docID string) (*fir
 }
 
 func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
-	id, _, err := client.Collection(collection).Add(ctx, entry)
+	id, _, err := DB.client.Collection(collection).Add(DB.ctx, entry)
 
 	if err != nil {
 		return nil, err
@@ -92,7 +108,7 @@ func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, 
 }
 
 func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
-	_, err := ref.Set(ctx, entry)
+	_, err := ref.Set(DB.ctx, entry)
 	if err != nil {
 		return err
 	}
@@ -100,7 +116,7 @@ func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
 }
 
 func CloseDB() error {
-	err := client.Close()
+	err := DB.client.Close()
 
 	if err != nil {
 		log.Println("Error closing connection to Firestore: ", err)

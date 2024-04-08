@@ -8,10 +8,13 @@ type HTTPClient interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-var Client HTTPClient
+type CustomClient struct {
+	Client http.Client
+}
 
-func Init(){
-	Client = &http.Client{}
+func (c *CustomClient) Do(req *http.Request) (*http.Response, error) {
+	
+	return nil,nil
 }
 
 func Get(client *http.Client, url string) (*http.Response, error) {

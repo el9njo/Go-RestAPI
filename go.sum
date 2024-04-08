@@ -86,6 +86,12 @@ github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
 github.com/stretchr/testify v1.8.4 h1:CcVxjf3Q8PM0mHUKJCdn+eZZtm5yQwehR5yeSVQQcUk=
 github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
+github.com/weathersource/go-errors v1.0.2 h1:l1ILi/jxz6HLCt1matdhkTzYUwDQnJPSkYpUGvyKy/c=
+github.com/weathersource/go-errors v1.0.2/go.mod h1:Bp2VoczhE2IWFTE0RjiZXS9wWGCdI5z4i/x+2QM1PJU=
+github.com/weathersource/go-gsrv v1.0.2 h1:SBkb5GDgdvX6XgtJrkhDtSyRCU2Opst8rqpuY3wM+Ls=
+github.com/weathersource/go-gsrv v1.0.2/go.mod h1:2rqgAuAsz0kl9JU4/VRmBqYJQMy98+mHZS4ZyeslZoM=
+github.com/weathersource/go-mockfs v1.0.2 h1:Xg15MAQBxDFdyC8zmTst0vZmQ8dzn2SnqOC3P6pqeLg=
+github.com/weathersource/go-mockfs v1.0.2/go.mod h1:0Mz2aOEJZtZzaxu6p2MqgUdW72MKQsljCdZOw4ds400=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
 go.opencensus.io v0.24.0 h1:y73uSU6J157QMP2kn2r30vwW1A2W2WFwSCGnAVxeaD0=
 go.opencensus.io v0.24.0/go.mod h1:vNK8G9p7aAivkbmorf4v+7Hgx+Zs0yY+0fOtgBfjQKo=

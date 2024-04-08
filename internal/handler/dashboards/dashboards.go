@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 )
+
 /*
 type hei struct {
 	hallo int
-	
+
 	http.Client
 	db
 }
@@ -25,20 +26,18 @@ func (h *hei) defaulthandler(w http.ResponseWriter, r *http.Request){
 }
 
 func (h *hei) init( args struct{}){
-	
+
 }
 */
 
 func DefaultDashboardHandler(w http.ResponseWriter, r *http.Request) {
-
-		switch r.Method {
-		case http.MethodGet:
-			HandleDashboardGet(w, r)
-		default:
-			http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
-		}
-	}	
-
+	switch r.Method {
+	case http.MethodGet:
+		HandleDashboardGet(w, r)
+	default:
+		http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
+	}
+}
 
 func HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	client := http.Client{}
