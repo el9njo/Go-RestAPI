@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"assignment-2/internal/model"
+	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var webhooks = []model.WebhookRegistration{}
@@ -82,5 +84,26 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 		webhooks = webhooks[:newLength]
 	} else {
 		fmt.Println("No id given")
+	}
+}
+
+func TriggerRelevantWebhooks(country string, event string) {
+	for _, val := range webhooks {
+		if country == val.Country && event == val.Event {
+
+			trigger := model.WebhookTrigger{
+				Id:      val.Id,
+				Country: val.Country,
+				Event:   val.Event,
+				Time:    time.Now().String(),
+			}
+
+			content, err := json.Marshal(trigger)
+			if err != nil {
+				return
+			}
+
+			customhttp.Post(val.Url, content)
+		}
 	}
 }
