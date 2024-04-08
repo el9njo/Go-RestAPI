@@ -12,6 +12,22 @@ import (
 	"strings"
 	"time"
 )
+/*
+type hei struct {
+	hallo int
+	
+	http.Client
+	db
+}
+
+func (h *hei) defaulthandler(w http.ResponseWriter, r *http.Request){
+	h.handleget()
+}
+
+func (h *hei) init( args struct{}){
+	
+}
+*/
 
 func DefaultDashboardHandler(client http.Client) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request){
