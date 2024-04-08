@@ -59,3 +59,11 @@ type WebhookRegistration struct {
 	Country string `json:"country"`
 	Event   string `json:"event"`
 }
+
+// representing information about webhook trigger
+type WebhookTrigger struct {
+	Id      string `json:"id"`
+	Country string `json:"country"`
+	Event   string `json:"event"`
+	Time    string `json:"time"`
+}
