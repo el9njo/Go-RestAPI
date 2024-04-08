@@ -29,8 +29,8 @@ func (h *hei) init( args struct{}){
 }
 */
 
-func DefaultDashboardHandler(client http.Client) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request){
+func DefaultDashboardHandler(w http.ResponseWriter, r *http.Request) {
+
 		switch r.Method {
 		case http.MethodGet:
 			HandleDashboardGet(w, r)
@@ -38,7 +38,7 @@ func DefaultDashboardHandler(client http.Client) func(w http.ResponseWriter, r *
 			http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
 		}
 	}	
-}
+
 
 func HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	client := http.Client{}

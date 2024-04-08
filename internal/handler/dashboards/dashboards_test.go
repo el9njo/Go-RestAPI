@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -26,7 +27,7 @@ var endpoint *httptest.Server
 var client = http.Client{}
 
 func TestMain(m *testing.M) {
-	endpoint = httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler(client)))
+	endpoint = httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler))
 	m.Run()
 }
 
@@ -34,7 +35,7 @@ func TestDefaultDashboardHandler(t *testing.T) {
 	tests := []Test{
 		{
 			name:   "basic-with-existing-config",
-			server: httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler(client))),
+			server: httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler)),
 			response: &model.Dashboard{
 				Country: "Sweden",
 				IsoCode: "SE",
@@ -71,6 +72,47 @@ func TestDefaultDashboardHandler(t *testing.T) {
 		_ = decoder.Decode(&result)
 
 	})
+}
+
+func TestBuildConfig(t *testing.T) {
+	mp := map[string]interface{}{
+		"Id":         int64(1),
+		"Country":    "USA",
+		"IsoCode":    "US",
+		"LastChange": time.Now(),
+		"Feature": map[string]interface{}{
+			"Temperature":      true,
+			"Precipiation":     false,
+			"Capital":          true,
+			"Coordinates":      false,
+			"Population":       true,
+			"Area":             false,
+			"TargetCurrencies": []interface{}{"USD", "EUR"},
+		},
+	}
+
+	expectedConfig := model.Configuration{
+		Id:         1,
+		Country:    "USA",
+		IsoCode:    "US",
+		LastChange: mp["LastChange"].(time.Time),
+		Feature: model.Features{
+			Temperature:      true,
+			Precipiation:     false,
+			Capital:          true,
+			Coordinates:      false,
+			Population:       true,
+			Area:             false,
+			TargetCurrencies: []string{"USD", "EUR"},
+		},
+	}
+
+	config := BuildConfig(mp)
+
+	// Check if the returned configuration matches the expected configuration
+	if !reflect.DeepEqual(config, expectedConfig) {
+		t.Errorf("BuildConfig returned unexpected result. Expected: %v, Got: %v", expectedConfig, config)
+	}
 }
 
 /*
