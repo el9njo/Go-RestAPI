@@ -4,6 +4,7 @@ import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
+	"assignment-2/pkg/db"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -45,29 +46,36 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		//for _, val := range webhooks {
 		customjson.Encode[[]model.WebhookRegistration](w, &webhooks)
-		//}
 	}
 }
 
 func handlePost(w http.ResponseWriter, r *http.Request) {
-	// Expects incoming body in terms of WebhookRegistration struct
-	webhook := model.WebhookRegistration{
-		Id: "testid" + strconv.Itoa(len(webhooks)),
-	}
-	err := json.NewDecoder(r.Body).Decode(&webhook)
+	webhook := model.WebhookRegistration{}
+	err := customjson.Decode(r.Body, &webhook)
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusBadRequest)
 	}
-	webhooks = append(webhooks, webhook)
-	// Note: Approach does not guarantee persistence or permanence of resource id (for CRUD)
-	log.Println("Webhook " + webhook.Url + " has been registered.")
-	// Print index of recorded webhook as response - note: in practice you would return some unique identifier, not exposing DB internals
-	http.Error(w, webhook.Id, http.StatusCreated)
+	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+		return
+	}
+	webhook.Id = strconv.Itoa(len(docs) + 1)
 
-	//fmt.Println(webhook)
-	fmt.Println(webhooks)
+	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, webhook.Id)
+	tmp := struct {
+		Id string `json:"id"`
+	}{
+		Id: webhook.Id,
+	}
+
+	w.Header().Set("content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	customjson.Encode[struct {
+		Id string `json:"id"`
+	}](w, &tmp)
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
