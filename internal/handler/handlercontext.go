@@ -1,9 +1,10 @@
 package handler
 
 import (
+	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/db"
-	"net/http"
 )
+
 /*
 type HContext interface {
 	DefaultDashboardHandler(w http.ResponseWriter, r *http.Request)
@@ -12,18 +13,20 @@ type HContext interface {
 */
 
 type HandlerContext struct {
-	Client http.Client
+	Client customhttp.HTTPClient
 	DB     db.DBContext
-
 }
 
-func NewHandlerContext(db *db.DBContext, testing bool) HandlerContext{
+func NewHandlerContext(db *db.DBContext, testing bool) HandlerContext {
 	new := HandlerContext{}
 
-	if !testing{
-		new.Client = http.Client{}
+	if !testing {
+		new.Client = &customhttp.CustomClient{}
+		new.DB = *db
+	} else {
+		new.Client = &customhttp.MockClient{}
 		new.DB = *db
 	}
-	
+
 	return new
 }

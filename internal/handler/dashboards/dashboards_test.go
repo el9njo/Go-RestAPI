@@ -3,6 +3,7 @@ package dashboards
 import (
 	"assignment-2/internal/model"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -16,18 +17,98 @@ type Test struct {
 	response   *model.Dashboard
 	statusCode int
 }
+
 /*
 var heitest interface {
 	db Mock.mockhei
-	
+
 }
 */
 
-var endpoint *httptest.Server
+//var endpoint *httptest.Server
 var client = http.Client{}
 
+var servers []*httptest.Server
+
 func TestMain(m *testing.M) {
-	endpoint = httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler))
+	CountriesMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		/*
+			{
+			    "name": {
+			        "common": "Sweden",
+			        "official": "Kingdom of Sweden",
+			        "nativeName": {
+			            "swe": {
+			                "official": "Konungariket Sverige",
+			                "common": "Sverige"
+			            }
+			        }
+			    },
+			    "cca2": "SE",
+			    "capital": [
+			        "Stockholm"
+			    ],
+			    "area": 450295.0,
+			    "population": 10353442
+			}
+		*/
+	}))
+
+	CountriesMock.URL = "http://129.241.150.113:8080/v3.1/alpha/se?fields=name,population,area,capital,cca2"
+
+	CurrencyMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		/*
+			{
+		    	"result": "success",
+		    	"provider": "https://www.exchangerate-api.com",
+		    	"documentation": "https://www.exchangerate-api.com/docs/free",
+		    	"terms_of_use": "https://www.exchangerate-api.com/terms",
+		    	"time_last_update_unix": 1711324951,
+		    	"time_last_update_utc": "Mon, 25 Mar 2024 00:02:31 +0000",
+		    	"time_next_update_unix": 1711412701,
+		    	"time_next_update_utc": "Tue, 26 Mar 2024 00:25:01 +0000",
+		    	"time_eol_unix": 0,
+		    	"base_code": "SEK",
+		    	"rates": {
+	   				 "EUR": 0.086773,
+	    			 "NOK": 1.008432,
+	   				 "USD": 0.094128
+			}
+
+		*/
+	}))
+
+	CurrencyMock.URL = "http://129.241.150.113:9090/currency/SEK"
+
+	WeatherMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		/*
+			{
+			    "latitude": 62.003765,
+			    "longitude": 11.004456,
+			    "generationtime_ms": 0.030040740966796875,
+			    "utc_offset_seconds": 0,
+			    "timezone": "GMT",
+			    "timezone_abbreviation": "GMT",
+			    "elevation": 898.0,
+			    "current_units": {
+			        "time": "iso8601",
+			        "interval": "seconds",
+			        "temperature_2m": "°C",
+			        "precipitation": "mm"
+			    },
+			    "current": {
+			        "time": "2024-04-05T13:15",
+			        "interval": 900,
+			        "temperature_2m": -3.8,
+			        "precipitation": 0.00
+			}
+		}*/
+	}))
+
+	WeatherMock.URL = "https://api.open-meteo.com/v1/forecast?latitude=62&longitude=11&current=temperature_2m,precipitation"
+
+	servers = append(servers, CountriesMock, CurrencyMock, WeatherMock)
+
 	m.Run()
 }
 
@@ -63,14 +144,15 @@ func TestDefaultDashboardHandler(t *testing.T) {
 	t.Run(tests[0].name, func(t *testing.T) {
 		defer tests[0].server.Close()
 
-		req, _ := http.NewRequest(http.MethodGet, tests[0].server.URL, nil)
+		req, _ := http.NewRequest(http.MethodGet, servers[0].URL, nil)
 		res, _ := client.Do(req)
 
-		result := model.Dashboard{}
+		var data interface{}
 		decoder := json.NewDecoder(res.Body)
 
-		_ = decoder.Decode(&result)
+		_ = decoder.Decode(&data)
 
+		fmt.Println(data)
 	})
 }
 
