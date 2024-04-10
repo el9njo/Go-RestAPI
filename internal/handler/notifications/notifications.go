@@ -7,11 +7,9 @@ import (
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -77,19 +75,17 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := strings.Split(r.URL.Path, "/")[4]
+	id := registrations.GetIdFromUrl(r.URL.Path)
 
 	if id != "" {
-		newLength := 0
-		for index, val := range webhooks {
-			if id != val.Id {
-				webhooks[newLength] = webhooks[index]
-				newLength++
-			}
+		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
+		if err != nil {
+			http.Error(w, "Error while trying to delete specified webhook", http.StatusInternalServerError)
+			return
 		}
-		webhooks = webhooks[:newLength]
+		w.WriteHeader(http.StatusNoContent)
 	} else {
-		fmt.Println("No id given")
+		http.Error(w, "No ID given", http.StatusBadRequest)
 	}
 }
 
