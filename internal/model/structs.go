@@ -54,7 +54,7 @@ type Feats struct {
 
 // representing values for notifications
 type WebhookRegistration struct {
-	Id      string `json:"id"`
+	Id      int64  `json:"id"`
 	Url     string `json:"url"`
 	Country string `json:"country"`
 	Event   string `json:"event"`
@@ -62,7 +62,7 @@ type WebhookRegistration struct {
 
 // representing information about webhook trigger
 type WebhookTrigger struct {
-	Id      string `json:"id"`
+	Id      int64  `json:"id"`
 	Country string `json:"country"`
 	Event   string `json:"event"`
 	Time    string `json:"time"`

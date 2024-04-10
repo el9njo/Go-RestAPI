@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"assignment-2/internal/handler/registrations"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
@@ -35,18 +36,15 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-
-	// /dashboard/v1/notifications/{id}
-	id := strings.Split(r.URL.Path, "/")[4]
+	id := registrations.GetIdFromUrl(r.URL.Path)
+	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		for _, val := range webhooks {
-			if val.Id == id {
-				customjson.Encode[model.WebhookRegistration](w, &val)
-			}
-		}
+		output := getWithId(id)
+		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		customjson.Encode[[]model.WebhookRegistration](w, &webhooks)
+		output := getWithoutId()
+		customjson.Encode[[]model.WebhookRegistration](w, &output)
 	}
 }
 
@@ -62,20 +60,20 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		//TODO: handle error
 		return
 	}
-	webhook.Id = strconv.Itoa(len(docs) + 1)
+	webhook.Id = int64(len(docs)) + 1
 
-	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, webhook.Id)
-	tmp := struct {
+	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
+	outputId := struct {
 		Id string `json:"id"`
 	}{
-		Id: webhook.Id,
+		Id: strconv.Itoa(int(webhook.Id)),
 	}
 
 	w.Header().Set("content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	customjson.Encode[struct {
 		Id string `json:"id"`
-	}](w, &tmp)
+	}](w, &outputId)
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
@@ -114,4 +112,42 @@ func TriggerRelevantWebhooks(country string, event string) {
 			customhttp.Post(val.Url, content)
 		}
 	}
+}
+
+func getWithId(id string) model.WebhookRegistration {
+	webhook, err := db.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	values := webhook.Data()
+
+	output := buildWebhook(values)
+	return output
+}
+
+func getWithoutId() []model.WebhookRegistration {
+	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
+	outputs := make([]model.WebhookRegistration, 0)
+	for _, webhook := range webhooks {
+		values := webhook.Data()
+
+		output := buildWebhook(values)
+		outputs = append(outputs, output)
+	}
+	return outputs
+}
+
+func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
+	output := model.WebhookRegistration{
+		Id:      values["Id"].(int64),
+		Url:     values["Url"].(string),
+		Country: values["Country"].(string),
+		Event:   values["Event"].(string),
+	}
+	return output
 }
