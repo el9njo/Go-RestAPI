@@ -1,7 +1,7 @@
 package registrations
 
 import (
-	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -46,7 +46,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		}
 
 		m := doc.Data()
-		config := dashboards.BuildConfig(m)
+		config := handler.BuildConfig(m)
 		customjson.Encode(w, &config)
 		return
 	}
@@ -59,7 +59,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	configs := make([]model.Configuration, 0)
 	for _, doc := range docs {
-		config := dashboards.BuildConfig(doc.Data())
+		config := handler.BuildConfig(doc.Data())
 		configs = append(configs, config)
 	}
 	customjson.Encode[[]model.Configuration](w, &configs)

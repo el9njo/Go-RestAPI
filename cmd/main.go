@@ -2,7 +2,6 @@ package main
 
 import (
 	"assignment-2/internal/handler"
-	"assignment-2/internal/handler/dashboards"
 	"assignment-2/internal/handler/registrations"
 	"assignment-2/internal/handler/status"
 	"assignment-2/pkg/db"
@@ -20,7 +19,6 @@ func main() {
 	}
 
 	hc := handler.NewHandlerContext(creds, false)
-	log.Println(hc)
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -30,20 +28,20 @@ func main() {
 
 	status.StartTime = time.Now()
 
-	/*
-		mux := http.NewServeMux()
+	mux := http.NewServeMux()
 
-		mux.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
-		mux.HandleFunc(handler.DASHPATH, dashboards.HandleDashboardGet)
-		mux.HandleFunc(handler.STATUSPATH, status.GetStatus)
+	mux.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.DASHPATH+"{id}", hc.HandleDashboardGet)
+	mux.HandleFunc(handler.STATUSPATH, status.GetStatus)
+
+	/*
+		http.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
+		http.HandleFunc(handler.DASHPATH+"", hc.DefaultDashboardHandler)
+		http.HandleFunc(handler.STATUSPATH, status.GetStatus)
 	*/
 
-	http.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
-	http.HandleFunc(handler.DASHPATH, dashboards.DefaultDashboardHandler)
-	http.HandleFunc(handler.STATUSPATH, status.GetStatus)
-
 	log.Println("Listening on port: " + handler.DEFAULTPORT)
-	err = http.ListenAndServe(":"+port, nil)
+	err = http.ListenAndServe(":"+port, mux)
 	if err != nil {
 		log.Println("Service stopped: ", err)
 	}

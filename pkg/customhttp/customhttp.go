@@ -7,6 +7,7 @@ import (
 
 type HTTPClient interface {
 	Do(req *http.Request) (*http.Response, error)
+	Get(url string)	(*http.Response, error)
 }
 
 type CustomClient struct {
@@ -15,6 +16,22 @@ type CustomClient struct {
 
 func (c *CustomClient) Do(req *http.Request) (*http.Response, error) {
 	res, err := c.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+
+	return res, nil
+}
+
+func (c *CustomClient) Get(url string) (*http.Response, error) {
+	r, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	r.Header.Add("Content-Type", "application/json")
+
+	res, err := c.Client.Do(r)
 	if err != nil {
 		return nil, err
 	}
@@ -31,11 +48,14 @@ func (mc *MockClient) Do(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	log.Println("MADE MOCK REQUEST TO HTTPTEST SERVER ON: ", req.URL.RawPath)
+	
+	log.Println("MADE MOCK REQUEST TO HTTPTEST SERVER: " + req.URL.Path)
+
+
 	return res, nil
 }
 
-func Get(client *http.Client, url string) (*http.Response, error) {
+func (mc *MockClient) Get(url string) (*http.Response, error) {
 	r, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -43,7 +63,7 @@ func Get(client *http.Client, url string) (*http.Response, error) {
 
 	r.Header.Add("Content-Type", "application/json")
 
-	res, err := client.Do(r)
+	res, err := mc.Client.Do(r)
 	if err != nil {
 		return nil, err
 	}

@@ -1,47 +1,26 @@
-package dashboards
+package handler
 
 import (
-	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
-	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 )
 
-/*
-type hei struct {
-	hallo int
-
-	http.Client
-	db
-}
-
-func (h *hei) defaulthandler(w http.ResponseWriter, r *http.Request){
-	h.handleget()
-}
-
-func (h *hei) init( args struct{}){
-
-}
-*/
-
-func DefaultDashboardHandler(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		HandleDashboardGet(w, r)
+		hc.HandleDashboardGet(w, r)
 	default:
 		http.Error(w, "Method not supported, endpoint accepts: "+http.MethodGet+", requests only", http.StatusNotImplemented)
 	}
 }
 
-func HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
-	client := http.Client{}
-	id := strings.Split(r.URL.Path, "/")[4] //retrieves id from URL
+func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
 
 	if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
@@ -56,7 +35,7 @@ func HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	m := doc.Data()
 	config := BuildConfig(m)
 
-	resp := buildDashboard(config, &client)
+	resp := hc.BuildDashboard(config)
 
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
@@ -103,7 +82,7 @@ func countriesResponse() []struct {
 	}{}
 }
 
-func buildDashboard(config model.Configuration, client *http.Client) model.Dashboard {
+func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashboard {
 	dash := model.Dashboard{
 		Country:       config.Country,
 		IsoCode:       config.IsoCode,
@@ -116,12 +95,12 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		tmp := countriesResponse()
 		res := &http.Response{}
 		var err error
-
 		//search with country name instead when isocode is omitted
 		if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
-			res, err = customhttp.Get(client, handler.COUNTRIESAPI+"name/"+dash.Country+"?fields=population,area,capital,cca2,name")
+			res, err = hc.Client.Get(COUNTRIESAPI+"name/"+dash.Country+"?fields=population,area,capital,cca2,name")
 		} else {
-			res, err = customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
+			log.Println("URL: "+COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
+			res, err = hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
 		}
 		if err != nil {
 			log.Println(err)
@@ -165,7 +144,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		cur := struct {
 			Mp map[string]interface{} `json:"currencies"`
 		}{}
-		res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=currencies")
+		res, err := hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=currencies")
 		if err != nil {
 			log.Println(err)
 			//TODO: Handle Error
@@ -187,7 +166,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 			Result string             `json:"result"`
 			Rates  map[string]float64 `json:"rates"`
 		}{}
-		res, err = customhttp.Get(client, handler.CURRENCYAPI+baseCur)
+		res, err = hc.Client.Get(CURRENCYAPI+baseCur)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
@@ -218,7 +197,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 	coords := struct {
 		Latlng []float64 `json:"latlng"`
 	}{}
-	res, err := customhttp.Get(client, handler.COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=latlng")
+	res, err := hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=latlng")
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -246,7 +225,7 @@ func buildDashboard(config model.Configuration, client *http.Client) model.Dashb
 		params := "?latitude=" + strconv.Itoa(int(coords.Latlng[0]))
 		params += "&longitude=" + strconv.Itoa(int(coords.Latlng[1]))
 		params += "&current=temperature_2m,precipitation"
-		res, err := customhttp.Get(client, handler.WEATHERAPI+params)
+		res, err := hc.Client.Get(WEATHERAPI+params)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error

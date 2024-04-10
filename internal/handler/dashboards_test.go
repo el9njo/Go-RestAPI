@@ -2,13 +2,22 @@ package handler
 
 import (
 	"assignment-2/internal/model"
+	"assignment-2/pkg/db"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
+
+	ptypes "github.com/golang/protobuf/ptypes"
+	"github.com/weathersource/go-mockfs"
+	pbs "google.golang.org/genproto/googleapis/firestore/v1"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"cloud.google.com/go/firestore/apiv1/firestorepb"
 )
 
 type Test struct {
@@ -25,14 +34,18 @@ var heitest interface {
 }
 */
 
-//var endpoint *httptest.Server
+// var endpoint *httptest.Server
 var client = http.Client{}
 
 var servers []*httptest.Server
 
+var hc HandlerContext
+var firestoreMock *mockfs.MockServer
+
 func TestMain(m *testing.M) {
 	CountriesMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		/*
+			example response from the api:
 			{
 			    "name": {
 			        "common": "Sweden",
@@ -52,36 +65,41 @@ func TestMain(m *testing.M) {
 			    "population": 10353442
 			}
 		*/
+		jsonData := `{"name":{"common":"Sweden","official":"Kingdom of Sweden","nativeName":{"swe":{"official":"Konungariket Sverige","common":"Sverige"}}},"cca2":"SE","capital":["Stockholm"],"area":450295.0,"population":10353442}`
+		fmt.Fprint(w, jsonData)
 	}))
 
-	CountriesMock.URL = "http://129.241.150.113:8080/v3.1/alpha/se?fields=name,population,area,capital,cca2"
+	COUNTRIESAPI = CountriesMock.URL
+	CountriesMock.URL = CountriesMock.URL + "alpha/SE/?fields=population,area,capital,cca2,name"
+	log.Println(CountriesMock.URL)
 
 	CurrencyMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		/*
+			example response from the api:
 			{
-		    	"result": "success",
-		    	"provider": "https://www.exchangerate-api.com",
-		    	"documentation": "https://www.exchangerate-api.com/docs/free",
-		    	"terms_of_use": "https://www.exchangerate-api.com/terms",
-		    	"time_last_update_unix": 1711324951,
-		    	"time_last_update_utc": "Mon, 25 Mar 2024 00:02:31 +0000",
-		    	"time_next_update_unix": 1711412701,
-		    	"time_next_update_utc": "Tue, 26 Mar 2024 00:25:01 +0000",
-		    	"time_eol_unix": 0,
-		    	"base_code": "SEK",
-		    	"rates": {
-	   				 "EUR": 0.086773,
-	    			 "NOK": 1.008432,
-	   				 "USD": 0.094128
-			}
-
+				"result": "success",
+				"provider": "https://www.exchangerate-api.com",
+				"documentation": "https://www.exchangerate-api.com/docs/free",
+				"terms_of_use": "https://www.exchangerate-api.com/terms",
+				"time_last_update_unix": 1711324951,
+				"time_last_update_utc": "Mon, 25 Mar 2024 00:02:31 +0000",
+				"time_next_update_unix": 1711412701,
+				"time_next_update_utc": "Tue, 26 Mar 2024 00:25:01 +0000",
+				"time_eol_unix": 0,
+				"base_code": "SEK",
+				"rates": {
+					 "EUR": 0.086773,
+					 "NOK": 1.008432,
+					 "USD": 0.094128
+				}
 		*/
 	}))
 
-	CurrencyMock.URL = "http://129.241.150.113:9090/currency/SEK"
+	CURRENCYAPI = CurrencyMock.URL
 
 	WeatherMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		/*
+			example response from the api:
 			{
 			    "latitude": 62.003765,
 			    "longitude": 11.004456,
@@ -105,9 +123,67 @@ func TestMain(m *testing.M) {
 		}*/
 	}))
 
-	WeatherMock.URL = "https://api.open-meteo.com/v1/forecast?latitude=62&longitude=11&current=temperature_2m,precipitation"
+	WEATHERAPI = WeatherMock.URL
 
 	servers = append(servers, CountriesMock, CurrencyMock, WeatherMock)
+
+	dbCTX, firestoreMock, err := db.Init(true)
+	if err != nil {
+		log.Fatal("Could not create mock services... try again")
+		return
+	}
+
+	// Populate a mock document "b" in collection "C"
+	var (
+		aTime = time.Date(2017, 1, 26, 0, 0, 0, 0, time.UTC)
+		//aTime2         = time.Date(2017, 2, 5, 0, 0, 0, 0, time.UTC)
+		aTimestamp, _ = ptypes.TimestampProto(aTime)
+		//aTimestamp2, _ = ptypes.TimestampProto(aTime2)
+		dbPath = "projects/projectID/databases/(default)"
+		path   = "projects/projectID/databases/(default)/documents/registrations/2"
+		strArr = []*firestorepb.Value{
+			{ValueType: &firestorepb.Value_StringValue{"USD"}},
+			{ValueType: &firestorepb.Value_StringValue{"EUR"}},
+			{ValueType: &firestorepb.Value_StringValue{"NOK"}},
+		}
+		pdoc = &pbs.Document{
+			Name:       path,
+			CreateTime: aTimestamp,
+			UpdateTime: aTimestamp,
+			Fields: map[string]*firestorepb.Value{
+				"Id":      {ValueType: &firestorepb.Value_IntegerValue{int64(2)}},
+				"Country": {ValueType: &firestorepb.Value_StringValue{"Sweden"}},
+				"IsoCode": {ValueType: &firestorepb.Value_StringValue{"SE"}},
+				"Feature": {ValueType: &firestorepb.Value_MapValue{
+					MapValue: &firestorepb.MapValue{
+						Fields: map[string]*firestorepb.Value{
+							"Area":         {ValueType: &firestorepb.Value_BooleanValue{true}},
+							"Capital":      {ValueType: &firestorepb.Value_BooleanValue{true}},
+							"Coordinates":  {ValueType: &firestorepb.Value_BooleanValue{true}},
+							"Population":   {ValueType: &firestorepb.Value_BooleanValue{true}},
+							"Precipiation": {ValueType: &firestorepb.Value_BooleanValue{true}},
+							"TargetCurrencies": {ValueType: &firestorepb.Value_ArrayValue{
+								ArrayValue: &firestorepb.ArrayValue{
+									Values: strArr,
+								},
+							}},
+						},
+					},
+				}},
+				"LastChange": {ValueType: &firestorepb.Value_TimestampValue{
+					TimestampValue: timestamppb.Now(),
+				}},
+			},
+		}
+	)
+	firestoreMock.AddRPC(&firestorepb.BatchGetDocumentsRequest{
+		Database:  dbPath,
+		Documents: []string{path},
+	}, &firestorepb.BatchGetDocumentsResponse{
+		Result: &firestorepb.BatchGetDocumentsResponse_Found{pdoc},
+	})
+
+	hc = NewHandlerContext(dbCTX, true)
 
 	m.Run()
 }
@@ -116,7 +192,7 @@ func TestDefaultDashboardHandler(t *testing.T) {
 	tests := []Test{
 		{
 			name:   "basic-with-existing-config",
-			server: httptest.NewServer(http.HandlerFunc(DefaultDashboardHandler)),
+			server: httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler)),
 			response: &model.Dashboard{
 				Country: "Sweden",
 				IsoCode: "SE",
@@ -144,15 +220,14 @@ func TestDefaultDashboardHandler(t *testing.T) {
 	t.Run(tests[0].name, func(t *testing.T) {
 		defer tests[0].server.Close()
 
-		req, _ := http.NewRequest(http.MethodGet, servers[0].URL, nil)
-		res, _ := client.Do(req)
+		req, _ := http.NewRequest(http.MethodGet, tests[0].server.URL, nil)
+		res, _ := hc.Client.Do(req)
 
-		var data interface{}
+		dash := model.Dashboard{}
 		decoder := json.NewDecoder(res.Body)
 
-		_ = decoder.Decode(&data)
-
-		fmt.Println(data)
+		_ = decoder.Decode(&dash)
+		
 	})
 }
 
