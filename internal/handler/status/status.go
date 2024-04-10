@@ -6,6 +6,7 @@ import (
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"time"
@@ -32,9 +33,15 @@ func setResult(result *model.StatusResponse) {
 func getEndpointStatusCode(url string) int {
 	response, err := http.Get(url)
 	if err != nil {
+
 		log.Printf("\nFailed to make the request to :%s error: %v", url, err)
+		return 0
 	}
-	defer response.Body.Close()
+	defer func(Body io.ReadCloser) {
+		if err := Body.Close(); err != nil {
+			log.Printf("Failed to close response body: %v", err)
+		}
+	}(response.Body)
 	return response.StatusCode
 }
 
