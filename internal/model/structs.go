@@ -33,6 +33,7 @@ type StatusResponse struct {
 	Version        string `json:"version"`
 	Uptime         string `json:"uptime"`
 }
+
 // representing the dashboard response
 type Dashboard struct {
 	Country       string    `json:"country,omitempty"`
@@ -49,4 +50,20 @@ type Feats struct {
 	Population       int                `json:"population,omitempty"`
 	Area             float64            `json:"area,omitempty"`
 	TargetCurrencies map[string]float64 `json:"targetCurrencies,omitempty"`
+}
+
+// representing values for notifications
+type WebhookRegistration struct {
+	Id      int64  `json:"id"`
+	Url     string `json:"url"`
+	Country string `json:"country"`
+	Event   string `json:"event"`
+}
+
+// representing information about webhook trigger
+type WebhookTrigger struct {
+	Id      int64  `json:"id"`
+	Country string `json:"country"`
+	Event   string `json:"event"`
+	Time    string `json:"time"`
 }

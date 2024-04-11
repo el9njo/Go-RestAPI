@@ -2,6 +2,7 @@ package registrations
 
 import (
 	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -35,7 +36,7 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
@@ -83,6 +84,8 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	config.Id = int64(lastId) + 1
 	config.LastChange = time.Now()
 
+	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
@@ -104,7 +107,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
@@ -124,6 +127,8 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	m := doc.Data()
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
+
+	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
@@ -154,7 +159,9 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	isoCode := getIsoCodeFromDoc(id)
+	notifications.TriggerRelevantWebhooks(isoCode, "DELETE")
 
 	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
@@ -165,6 +172,12 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func getIdFromUrl(url string) string {
+func GetIdFromUrl(url string) string {
 	return strings.Trim(strings.Split(url, "/")[4], " ")
+}
+
+func getIsoCodeFromDoc(id string) string {
+	config, _ := db.GetDocByID(id, model.REGCOLLECTION)
+	val := config.Data()
+	return val["IsoCode"].(string)
 }
