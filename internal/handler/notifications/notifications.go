@@ -36,6 +36,10 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
+		if !CheckIdForNotifications(id, model.NOTIFICATIONCOLLECTION) {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
 		output := getWithId(id)
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
@@ -54,12 +58,12 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid event", http.StatusBadRequest)
 		return
 	}
-	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		http.Error(w, "error while fetching data from database", http.StatusInternalServerError)
 		return
 	}
-	webhook.Id = int64(len(docs)) + 1
+	webhook.Id = int64(len(webhooks)) + 1
 
 	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
 	outputId := struct {
@@ -79,6 +83,10 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
+		if !CheckIdForNotifications(id, model.NOTIFICATIONCOLLECTION) {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
 		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
 		if err != nil {
 			http.Error(w, "Error while trying to delete specified webhook", http.StatusInternalServerError)
@@ -169,4 +177,20 @@ func checkEvent(event string) bool {
 	default:
 		return false
 	}
+}
+
+func CheckIdForNotifications(id string, collection string) bool {
+	webhooks, _ := db.GetAllInCollection(collection)
+
+	for _, webhook := range webhooks {
+		values := webhook.Data()
+		idInt, err := strconv.Atoi(id)
+		if err != nil {
+			return false
+		}
+		if int64(idInt) == values["Id"].(int64) {
+			return true
+		}
+	}
+	return false
 }
