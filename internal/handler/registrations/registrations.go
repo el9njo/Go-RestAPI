@@ -11,8 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/go-playground/validator/v10"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -149,13 +147,10 @@ func ValidateJSON(obj model.Configuration) bool {
 	if obj.Country == "" && obj.IsoCode == "" {
 		return false
 	}
-
-	validate := validator.New()
-	err := validate.StructExcept(obj, "Id", "LastChange")
-	if err != nil {
-		log.Println(err)
+	if len(obj.Feature.TargetCurrencies) == 0 {
 		return false
 	}
+
 	return true
 }
 
