@@ -2,6 +2,7 @@ package registrations
 
 import (
 	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -85,6 +86,8 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	config.Id = int64(lastId) + 1
 	config.LastChange = time.Now()
 
+	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
@@ -127,6 +130,12 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
+	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
+
+	if !ValidateJSON(newConfig) {
+		log.Println("Could not validate configuration")
+	}
+
 	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
 		log.Println(err)
 		//TODO: handle error, doc does not exist
@@ -156,6 +165,8 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	isoCode := getIsoCodeFromDoc(id)
+	notifications.TriggerRelevantWebhooks(isoCode, "DELETE")
 
 	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
@@ -168,4 +179,10 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 
 func GetIdFromUrl(url string) string {
 	return strings.Trim(strings.Split(url, "/")[4], " ")
+}
+
+func getIsoCodeFromDoc(id string) string {
+	config, _ := db.GetDocByID(id, model.REGCOLLECTION)
+	val := config.Data()
+	return val["IsoCode"].(string)
 }

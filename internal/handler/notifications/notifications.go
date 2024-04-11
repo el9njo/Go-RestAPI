@@ -1,7 +1,6 @@
 package notifications
 
 import (
-	"assignment-2/internal/handler/registrations"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
@@ -10,10 +9,9 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
-
-var webhooks = []model.WebhookRegistration{}
 
 func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -34,7 +32,7 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := registrations.GetIdFromUrl(r.URL.Path)
+	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
@@ -54,8 +52,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		http.Error(w, "error while fetching data from database", http.StatusInternalServerError)
 		return
 	}
 	webhook.Id = int64(len(docs)) + 1
@@ -75,7 +72,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := registrations.GetIdFromUrl(r.URL.Path)
+	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
 		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
@@ -90,22 +87,18 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func TriggerRelevantWebhooks(country string, event string) {
-	for _, val := range webhooks {
-		if country == val.Country && event == val.Event {
+	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		log.Println("Error while fetching all webhooks from database")
+		return
+	}
 
-			trigger := model.WebhookTrigger{
-				Id:      val.Id,
-				Country: val.Country,
-				Event:   val.Event,
-				Time:    time.Now().String(),
-			}
+	for _, webhook := range webhooks {
+		values := webhook.Data()
 
-			content, err := json.Marshal(trigger)
-			if err != nil {
-				return
-			}
-
-			customhttp.Post(val.Url, content)
+		if country == values["Country"].(string) && event == values["Event"].(string) {
+			content := buildTriggerOutput(values)
+			customhttp.Post(values["Url"].(string), content)
 		}
 	}
 }
@@ -146,4 +139,15 @@ func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 		Event:   values["Event"].(string),
 	}
 	return output
+}
+
+func buildTriggerOutput(values map[string]interface{}) []byte {
+	trigger := model.WebhookTrigger{
+		Id:      values["Id"].(int64),
+		Country: values["Country"].(string),
+		Event:   values["Event"].(string),
+		Time:    time.Now().String(),
+	}
+	content, _ := json.Marshal(trigger)
+	return content
 }

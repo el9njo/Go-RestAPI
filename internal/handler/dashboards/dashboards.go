@@ -2,6 +2,7 @@ package dashboards
 
 import (
 	"assignment-2/internal/handler"
+	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
@@ -39,6 +40,8 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
+
+	notifications.TriggerRelevantWebhooks(config.IsoCode, "INVOKE")
 
 }
 
