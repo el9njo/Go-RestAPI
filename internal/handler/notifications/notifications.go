@@ -50,6 +50,10 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusBadRequest)
 	}
+	if !checkEvent(webhook.Event) {
+		http.Error(w, "Invalid event", http.StatusBadRequest)
+		return
+	}
 	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		http.Error(w, "error while fetching data from database", http.StatusInternalServerError)
@@ -150,4 +154,19 @@ func buildTriggerOutput(values map[string]interface{}) []byte {
 	}
 	content, _ := json.Marshal(trigger)
 	return content
+}
+
+func checkEvent(event string) bool {
+	switch event {
+	case "REGISTER":
+		return true
+	case "CHANGE":
+		return true
+	case "DELETE":
+		return true
+	case "INVOKE":
+		return true
+	default:
+		return false
+	}
 }
