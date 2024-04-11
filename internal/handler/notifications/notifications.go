@@ -53,17 +53,17 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	err := customjson.Decode(r.Body, &webhook)
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusBadRequest)
+		return
 	}
 	if !checkEvent(webhook.Event) {
 		http.Error(w, "Invalid event", http.StatusBadRequest)
 		return
 	}
-	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	webhook.Id, err = NextFreeId(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		http.Error(w, "error while fetching data from database", http.StatusInternalServerError)
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	webhook.Id = int64(len(webhooks)) + 1
 
 	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
 	outputId := struct {
@@ -193,4 +193,27 @@ func CheckIdForNotifications(id string, collection string) bool {
 		}
 	}
 	return false
+}
+
+func NextFreeId(collection string) (int64, error) {
+	docs, err := db.GetAllInCollection(collection)
+	if err != nil {
+		return -1, err
+	}
+
+	i := 0
+	for _, doc := range docs {
+		values := doc.Data()
+		id := values["Id"].(int64)
+		newDocId := int64(i) + 1
+		if len(strconv.Itoa(int(newDocId))) < len(strconv.Itoa(int(id))) {
+			i--
+		} else if newDocId != id {
+			return newDocId, nil
+		}
+		i++
+	}
+	lastId := len(docs)
+	newDocId := int64(lastId) + 1
+	return newDocId, nil
 }

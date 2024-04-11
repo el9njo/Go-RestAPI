@@ -77,15 +77,11 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	config.Id, err = notifications.NextFreeId(model.REGCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-
-	lastId := len(docs)
-	config.Id = int64(lastId) + 1
 	config.LastChange = time.Now()
 
 	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
