@@ -31,7 +31,7 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
 	}
-	if !notifications.CheckIdForNotifications(id, model.REGCOLLECTION) {
+	if !notifications.CheckId(id, model.REGCOLLECTION) {
 		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
 	}

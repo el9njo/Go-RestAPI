@@ -36,7 +36,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		if !CheckIdForNotifications(id, model.NOTIFICATIONCOLLECTION) {
+		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
 			http.Error(w, "Invalid ID", http.StatusBadRequest)
 			return
 		}
@@ -83,7 +83,7 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
-		if !CheckIdForNotifications(id, model.NOTIFICATIONCOLLECTION) {
+		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
 			http.Error(w, "Invalid ID", http.StatusBadRequest)
 			return
 		}
@@ -179,7 +179,7 @@ func checkEvent(event string) bool {
 	}
 }
 
-func CheckIdForNotifications(id string, collection string) bool {
+func CheckId(id string, collection string) bool {
 	webhooks, _ := db.GetAllInCollection(collection)
 
 	for _, webhook := range webhooks {
