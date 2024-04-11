@@ -31,6 +31,10 @@ func handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
 	}
+	if !notifications.CheckId(id, model.REGCOLLECTION) {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
+		return
+	}
 	doc, err := db.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
 	if err != nil {
 		log.Println(err)
