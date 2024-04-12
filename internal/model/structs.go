@@ -33,6 +33,7 @@ type StatusResponse struct {
 	Version        string `json:"version"`
 	Uptime         string `json:"uptime"`
 }
+
 // representing the dashboard response
 type Dashboard struct {
 	Country       string    `json:"country,omitempty"`
@@ -49,4 +50,14 @@ type Feats struct {
 	Population       int                `json:"population,omitempty"`
 	Area             float64            `json:"area,omitempty"`
 	TargetCurrencies map[string]float64 `json:"targetCurrencies,omitempty"`
+}
+
+type CountriesAPIResponse struct {
+	Population int                    `json:"population"`
+	Area       float64                `json:"area"`
+	Capital    []string               `json:"capital"`
+	IsoCode    string                 `json:"cca2"`
+	Name       map[string]interface{} `json:"name"`
+	Mp         map[string]interface{} `json:"currencies"`
+	Latlng     []float64              `json:"latlng"`
 }

@@ -66,22 +66,6 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 	return config
 }
 
-func countriesResponse() []struct {
-	Population int                    `json:"population"`
-	Area       float64                `json:"area"`
-	Capital    []string               `json:"capital"`
-	IsoCode    string                 `json:"cca2"`
-	Name       map[string]interface{} `json:"name"`
-} {
-	return []struct {
-		Population int                    `json:"population"`
-		Area       float64                `json:"area"`
-		Capital    []string               `json:"capital"`
-		IsoCode    string                 `json:"cca2"`
-		Name       map[string]interface{} `json:"name"`
-	}{}
-}
-
 func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashboard {
 	dash := model.Dashboard{
 		Country:       config.Country,
@@ -90,83 +74,66 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	}
 	dash.Feats.TargetCurrencies = make(map[string]float64)
 
+	countryRes := make([]model.CountriesAPIResponse, 1)
+	oneInstance := &countryRes[0] //countries api replies with an array when searching with name
+	//so in the case when we do that, oneInstance points to the single entry in the array
 	features := config.Feature
-	if features.Area || features.Population || features.Capital {
-		tmp := countriesResponse()
-		res := &http.Response{}
-		var err error
-		//search with country name instead when isocode is omitted
-		if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
-			res, err = hc.Client.Get(COUNTRIESAPI+"name/"+dash.Country+"?fields=population,area,capital,cca2,name")
-		} else {
-			log.Println("URL: "+COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
-			res, err = hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=population,area,capital,cca2,name")
-		}
-		if err != nil {
-			log.Println(err)
-			//TODO: something else here
-		}
-		// TODO: refactor from 114 to 145, countries api responds with array when querying with name instead of alpha
-		stupidAPI := struct {
-			Population int                    `json:"population"`
-			Area       float64                `json:"area"`
-			Capital    []string               `json:"capital"`
-			IsoCode    string                 `json:"cca2"`
-			Name       map[string]interface{} `json:"name"`
-		}{}
 
-		if dash.IsoCode == "" {
-			err = customjson.Decode(res.Body, &tmp)
-			stupidAPI = tmp[0]
-		} else {
-			err = customjson.Decode(res.Body, &stupidAPI)
-		}
-		if err != nil {
-			log.Println(err)
-			//TODO: handle error
-		}
+	res := &http.Response{}
+	var err error
 
-		dash.IsoCode = stupidAPI.IsoCode
-		dash.Country = stupidAPI.Name["common"].(string)
-		if features.Area { //Only way to only do one request to the API, that we could see
-			dash.Feats.Area = stupidAPI.Area
-		}
-		if features.Population {
-			dash.Feats.Population = stupidAPI.Population
-		}
-		if features.Capital {
-			dash.Feats.Capital = stupidAPI.Capital[0]
-		}
-		res.Body.Close()
+	//TODO: implement caching on countries responses
+	//search with country name instead when isocode is omitted
+	if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
+		res, err = hc.Client.Get(COUNTRIESAPI + "name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
+	} else {
+		res, err = hc.Client.Get(COUNTRIESAPI + "alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
+	}
+	if err != nil {
+		log.Println(err)
+		//TODO: something else here
 	}
 
-	if len(features.TargetCurrencies) > 0 {
-		cur := struct {
-			Mp map[string]interface{} `json:"currencies"`
-		}{}
-		res, err := hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=currencies")
-		if err != nil {
-			log.Println(err)
-			//TODO: Handle Error
-		}
-		err = customjson.Decode[struct {
-			Mp map[string]interface{} `json:"currencies"`
-		}](res.Body, &cur)
-		if err != nil {
-			log.Println(err)
-			//TODO: handle error
-		}
-		baseCur := ""
-		for key := range cur.Mp {
-			baseCur = key
-			break
-		}
+	if dash.IsoCode == "" {
+		err = customjson.Decode(res.Body, &countryRes)
+	} else {
+		err = customjson.Decode(res.Body, &oneInstance)
+	}
+	if err != nil {
+		log.Println(err)
+		//TODO: handle error
+	}
 
+	baseCur := "" //used when requesting currency
+	for key := range oneInstance.Mp {
+		baseCur = key
+		break //only interested in what the currency is
+	}
+
+	dash.IsoCode = oneInstance.IsoCode
+	dash.Country = oneInstance.Name["common"].(string)
+	if features.Area { //	setting values based on what to show in the configuration
+		dash.Feats.Area = oneInstance.Area
+	}
+	if features.Population {
+		dash.Feats.Population = oneInstance.Population
+	}
+	if features.Capital {
+		dash.Feats.Capital = oneInstance.Capital[0]
+	}
+
+	dash.Feats.Coordinates = make(map[string]float64)
+	dash.Feats.Coordinates["lat"] = oneInstance.Latlng[0]
+	dash.Feats.Coordinates["lon"] = oneInstance.Latlng[1]
+
+	res.Body.Close()
+
+	if len(features.TargetCurrencies) > 0 {
 		tmp := struct {
 			Result string             `json:"result"`
 			Rates  map[string]float64 `json:"rates"`
 		}{}
-		res, err = hc.Client.Get(CURRENCYAPI+baseCur)
+		res, err := hc.Client.Get(CURRENCYAPI + baseCur)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
@@ -194,38 +161,14 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		res.Body.Close()
 	}
 
-	coords := struct {
-		Latlng []float64 `json:"latlng"`
-	}{}
-	res, err := hc.Client.Get(COUNTRIESAPI+"alpha/"+dash.IsoCode+"?fields=latlng")
-	if err != nil {
-		log.Println(err)
-		//TODO: handle error
-	}
-	err = customjson.Decode[struct {
-		Latlng []float64 `json:"latlng"`
-	}](res.Body, &coords)
-	if err != nil {
-		log.Println(err)
-		//TODO: handle error
-	}
-
-	if features.Coordinates {
-		dash.Feats.Coordinates = make(map[string]float64)
-		dash.Feats.Coordinates["lat"] = coords.Latlng[0]
-		dash.Feats.Coordinates["lon"] = coords.Latlng[1]
-	}
-
-	res.Body.Close()
-
 	if features.Precipiation || features.Temperature {
 		tmp := struct {
 			Current map[string]interface{} `json:"current"`
 		}{}
-		params := "?latitude=" + strconv.Itoa(int(coords.Latlng[0]))
-		params += "&longitude=" + strconv.Itoa(int(coords.Latlng[1]))
+		params := "?latitude=" + strconv.Itoa(int(dash.Feats.Coordinates["lat"]))
+		params += "&longitude=" + strconv.Itoa(int(dash.Feats.Coordinates["lng"]))
 		params += "&current=temperature_2m,precipitation"
-		res, err := hc.Client.Get(WEATHERAPI+params)
+		res, err := hc.Client.Get(WEATHERAPI + params)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
@@ -244,6 +187,10 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		if features.Temperature {
 			dash.Feats.Temperature = tmp.Current["temperature_2m"].(float64)
 		}
+	}
+
+	if !features.Coordinates { // returns empty but needed the coords to query temperature
+		dash.Feats.Coordinates = map[string]float64{}
 	}
 
 	return dash
