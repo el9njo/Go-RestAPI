@@ -25,13 +25,13 @@ type Features struct {
 }
 
 type StatusResponse struct {
-	CountriesAPI   int    `json:"countriesapi"`
-	MeteoAPI       int    `json:"meteoapi"`
-	CurrencyAPI    int    `json:"currencyapi"`
-	NotificationDB int    `json:"notificationdb"`
-	Webhooks       int    `json:"webhooks"`
-	Version        string `json:"version"`
-	Uptime         string `json:"uptime"`
+	CountriesAPI   int     `json:"countriesapi"`
+	MeteoAPI       int     `json:"meteoapi"`
+	CurrencyAPI    int     `json:"currencyapi"`
+	NotificationDB int     `json:"notificationdb"`
+	Webhooks       int     `json:"webhooks"`
+	Version        string  `json:"version"`
+	Uptime         float64 `json:"uptime"`
 }
 
 // representing the dashboard response

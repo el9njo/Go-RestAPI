@@ -3,9 +3,10 @@ package status
 import (
 	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
+	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
-	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"time"
@@ -20,39 +21,42 @@ func GetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func setResult(result *model.StatusResponse) {
-	docs, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
-	if err != nil {
-		fmt.Println("Error fetching number of webhooks", err)
-		return
-	}
-	length := len(docs)
-
 	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
-	//result.NotificationDB = getEndpointStatusCode(handler.NOTIFPATH)
-	result.Webhooks = (length)
-	result.Uptime = time.Since(StartTime).String()
+	//result.NotificationDB = getEndpointStatusCode()
+	result.Webhooks = getWebhookCount()
+	result.Uptime = time.Since(StartTime).Round(time.Millisecond * 10).Seconds()
 	result.Version = handler.VERSION
 }
 
 func getEndpointStatusCode(url string) int {
 	response, err := http.Get(url)
 	if err != nil {
+
 		log.Printf("\nFailed to make the request to :%s error: %v", url, err)
+		return 0
 	}
-	defer response.Body.Close()
+	defer func(Body io.ReadCloser) {
+		if err := Body.Close(); err != nil {
+			log.Printf("Failed to close response body: %v", err)
+		}
+	}(response.Body)
 	return response.StatusCode
 }
 
 func returnRequest(w http.ResponseWriter, resultingStruct model.StatusResponse) {
-	jsondata, err := json.Marshal(resultingStruct)
-	if err != nil {
-		http.Error(w, "Error parsing output to json contact service administrator", http.StatusInternalServerError)
-		log.Println("Error parsing output to json: " + err.Error())
-		return
-	}
-
+	w.Header().Set("content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	w.Write(jsondata)
+	customjson.Encode[model.StatusResponse](w, &resultingStruct)
+}
+
+func getWebhookCount() int {
+	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		fmt.Println("Error fetching number of webhooks", err)
+		return 0
+	}
+	length := int(len(webhooks))
+	return length
 }
