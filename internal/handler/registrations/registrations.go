@@ -1,7 +1,7 @@
 package registrations
 
 import (
-	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler"
 	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
@@ -51,7 +51,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		}
 
 		m := doc.Data()
-		config := dashboards.BuildConfig(m)
+		config := handler.BuildConfig(m)
 		customjson.Encode(w, &config)
 		return
 	}
@@ -64,7 +64,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	configs := make([]model.Configuration, 0)
 	for _, doc := range docs {
-		config := dashboards.BuildConfig(doc.Data())
+		config := handler.BuildConfig(doc.Data())
 		configs = append(configs, config)
 	}
 	customjson.Encode[[]model.Configuration](w, &configs)
@@ -77,21 +77,16 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	config.Id, err = notifications.NextFreeId(model.REGCOLLECTION)
-	if err != nil {
-		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
 	config.LastChange = time.Now()
-
 	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
-
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
 	}
 
-	db.AddDocumentWithId(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
+	newDoc, _ := db.AddDocument(config, model.REGCOLLECTION)
+	newDocID, _ := strconv.Atoi(newDoc.ID)
+	config.Id = int64(newDocID)
 	tmp := struct {
 		Id         string    `json:"id"`
 		LastChange time.Time `json:"lastChange"`

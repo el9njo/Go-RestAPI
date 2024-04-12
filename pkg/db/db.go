@@ -4,43 +4,79 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strconv"
 
 	"cloud.google.com/go/firestore"
 	firebase "firebase.google.com/go"
 	"google.golang.org/api/option"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	mockfs "github.com/weathersource/go-mockfs"
 )
 
-var ctx context.Context
-var client *firestore.Client
+const idMappingsCollection = "database_id_mappings"
 
-func Init() error {
+type DBContext struct {
+	ctx    context.Context
+	client *firestore.Client
+}
+
+var DB DBContext
+
+func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
 	// Firebase initialisation
-	ctx = context.Background()
+	if !testing {
 
-	sa := option.WithCredentialsFile("./service-account.json")
-	app, err := firebase.NewApp(ctx, nil, sa)
-	if err != nil {
-		log.Println(err)
-		return err
+		DB.ctx = context.Background()
+
+		sa := option.WithCredentialsFile("./service-account.json")
+		app, err := firebase.NewApp(DB.ctx, nil, sa)
+		if err != nil {
+			log.Println(err)
+			return nil, nil, err
+		}
+
+		// Instantiate client
+		DB.client, err = app.Firestore(DB.ctx)
+		// Check whether there is an error when connecting to Firestore
+		if err != nil {
+			log.Println(err)
+			return nil, nil, err
+		}
+		return &DB, nil, nil
 	}
 
-	// Instantiate client
-	client, err = app.Firestore(ctx)
-	// Check whether there is an error when connecting to Firestore
+	mockclient, server, err := mockfs.New()
 	if err != nil {
 		log.Println(err)
-		return err
+	}
+	DB.client = mockclient
+
+	return &DB, server, nil
+}
+
+func translateID(id string, collection string) (string, error) {
+	//TODO: translate id to correctly stored doc id
+	docs, err := GetAllInCollection(idMappingsCollection)
+	if err != nil {
+		return "", err
 	}
 
-	return nil
+	mp := docs[0].Data() //retrieves the stored id in the correct mapping of collection
+	storedID := mp[collection].(map[string]interface{})[id].(string)
+
+	return storedID, nil
 }
 
 func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
-	res := client.Collection(collection).Doc(id)
+	storedID, err := translateID(id, collection)
+	if err != nil {
+		return nil, err
+	}
 
-	doc, err := res.Get(ctx)
+	res := DB.client.Collection(collection).Doc(storedID)
+	doc, err := res.Get(DB.ctx)
 	if err != nil {
 		return nil, err
 	} else if status.Code(err) == codes.NotFound {
@@ -51,7 +87,7 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 }
 
 func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
-	iter := client.Collection(collection).Documents(ctx)
+	iter := DB.client.Collection(collection).Documents(DB.ctx)
 
 	docs, err := iter.GetAll()
 	if err != nil {
@@ -62,18 +98,24 @@ func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error
 }
 
 func DeleteByID(id string, collection string) error {
-	_, err := client.Collection(collection).Doc(id).Delete(ctx)
-
+	storedID, err := translateID(id, collection)
 	if err != nil {
 		return err
 	}
+
+	_, err = DB.client.Collection(collection).Doc(storedID).Delete(DB.ctx)
+	if err != nil {
+		return err
+	}
+
+	removeIDMapping(collection, id)
 
 	return nil
 }
 
 func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
-	docRef := client.Collection(collection).Doc(docID)
-	_, err := docRef.Create(ctx, entry)
+	docRef := DB.client.Collection(collection).Doc(docID)
+	_, err := docRef.Create(DB.ctx, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -82,17 +124,56 @@ func AddDocumentWithId(entry interface{}, collection string, docID string) (*fir
 }
 
 func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
-	id, _, err := client.Collection(collection).Add(ctx, entry)
-
+	id, _, err := DB.client.Collection(collection).Add(DB.ctx, entry)
 	if err != nil {
 		return nil, err
 	}
 
+	// TODO: Return user known ID, and update the mappings document with correct ID
+	docs, err := GetAllInCollection(idMappingsCollection)
+	if err != nil {
+		return nil, err
+	}
+
+	userKnownId, err := addNewIDMapping(collection, id.ID, docs)
+	if err != nil {
+		return nil, err
+	}
+	id.ID = userKnownId //does not change the actual value stored in the database
+	//changes the last added id to the document mappings
+
 	return id, nil
 }
 
+func addNewIDMapping(collection string, docID string, docs []*firestore.DocumentSnapshot) (string, error) {
+	userKnownId := ""
+
+	lastIds := docs[1].Data()
+	log.Println(lastIds[collection].(string))
+	lastID, err := strconv.Atoi(lastIds[collection].(string)) //converts the last ID to an integer
+	if err != nil {
+		return "", err
+	}
+	lastID++ //increase the latest ID by one
+
+	userKnownId = strconv.Itoa(lastID)
+	lastIds[collection] = userKnownId
+
+	idMappings := docs[0].Data()
+	idMappings[collection].(map[string]interface{})[userKnownId] = docID //adds a new "userknownid" : "docID" pair to the document
+
+	OverWriteDocument(docs[0].Ref, idMappings) // writes the updated mappings to document
+	OverWriteDocument(docs[1].Ref, lastIds)	//writes the new latest id to the document
+
+	return userKnownId, nil
+}
+
+func removeIDMapping(collection string, docID string) {
+
+}
+
 func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
-	_, err := ref.Set(ctx, entry)
+	_, err := ref.Set(DB.ctx, entry)
 	if err != nil {
 		return err
 	}
@@ -100,7 +181,7 @@ func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
 }
 
 func CloseDB() error {
-	err := client.Close()
+	err := DB.client.Close()
 
 	if err != nil {
 		log.Println("Error closing connection to Firestore: ", err)

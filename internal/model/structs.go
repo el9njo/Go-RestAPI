@@ -51,8 +51,16 @@ type Feats struct {
 	Area             float64            `json:"area,omitempty"`
 	TargetCurrencies map[string]float64 `json:"targetCurrencies,omitempty"`
 }
+type CountriesAPIResponse struct {
+	Population int                    `json:"population"`
+	Area       float64                `json:"area"`
+	Capital    []string               `json:"capital"`
+	IsoCode    string                 `json:"cca2"`
+	Name       map[string]interface{} `json:"name"`
+	Mp         map[string]interface{} `json:"currencies"`
+	Latlng     []float64              `json:"latlng"`
+}
 
-// representing values for notifications
 type WebhookRegistration struct {
 	Id      int64  `json:"id"`
 	Url     string `json:"url"`
