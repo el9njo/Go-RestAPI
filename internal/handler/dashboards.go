@@ -187,6 +187,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		if features.Temperature {
 			dash.Feats.Temperature = tmp.Current["temperature_2m"].(float64)
 		}
+		res.Body.Close()
 	}
 
 	if !features.Coordinates { // returns empty but needed the coords to query temperature

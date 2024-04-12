@@ -3,7 +3,6 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/db"
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -27,15 +26,8 @@ type Test struct {
 	statusCode int
 }
 
-/*
-var heitest interface {
-	db Mock.mockhei
-
-}
-*/
-
 // var endpoint *httptest.Server
-var client = http.Client{}
+//var client = http.Client{}
 
 var servers []*httptest.Server
 
@@ -70,8 +62,7 @@ func TestMain(m *testing.M) {
 	}))
 
 	COUNTRIESAPI = CountriesMock.URL
-	CountriesMock.URL = CountriesMock.URL + "alpha/SE/?fields=population,area,capital,cca2,name"
-	log.Println(CountriesMock.URL)
+	CountriesMock.URL = CountriesMock.URL + "alpha/SE/?fields=population,area,capital,cca2,name,currencies,latlng"
 
 	CurrencyMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		/*
@@ -93,6 +84,9 @@ func TestMain(m *testing.M) {
 					 "USD": 0.094128
 				}
 		*/
+		jsonData := `{"result": "success","rates": {"EUR": 0.086773,"NOK": 1.008432,"USD": 0.094128}}`
+		fmt.Fprint(w, jsonData)
+
 	}))
 
 	CURRENCYAPI = CurrencyMock.URL
@@ -121,6 +115,8 @@ func TestMain(m *testing.M) {
 			        "precipitation": 0.00
 			}
 		}*/
+		jsonData := `{"latitude":62.003765,"longitude":11.004456,"generationtime_ms":0.030040740966796875,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":898.0,"current_units":{"time":"iso8601","interval":"seconds","temperature_2m":"°C","precipitation":"mm"},"current":{"time":"2024-04-05T13:15","interval":900,"temperature_2m":-3.8,"precipitation":0.00}}`
+		fmt.Fprint(w, jsonData)
 	}))
 
 	WEATHERAPI = WeatherMock.URL
@@ -189,45 +185,48 @@ func TestMain(m *testing.M) {
 }
 
 func TestDefaultDashboardHandler(t *testing.T) {
-	tests := []Test{
-		{
-			name:   "basic-with-existing-config",
-			server: httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler)),
-			response: &model.Dashboard{
-				Country: "Sweden",
-				IsoCode: "SE",
-				Feats: model.Feats{
-					Temperature: -2.3,
-					Capital:     "Stockholm",
-					Coordinates: map[string]float64{
-						"lat": 62,
-						"lon": 15,
-					},
-					Population: 10353442,
-					Area:       450295,
-					TargetCurrencies: map[string]float64{
-						"EUR": 0.086773,
-						"NOK": 1.008432,
-						"USD": 0.094128,
-					},
+	test := Test{
+		name:   "basic-with-existing-config",
+		server: httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler)),
+		response: &model.Dashboard{
+			Country: "Sweden",
+			IsoCode: "SE",
+			Feats: model.Feats{
+				Temperature: -2.3,
+				Capital:     "Stockholm",
+				Coordinates: map[string]float64{
+					"lat": 62,
+					"lon": 15,
 				},
-				LastRetrieval: time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
+				Population: 10353442,
+				Area:       450295,
+				TargetCurrencies: map[string]float64{
+					"EUR": 0.086773,
+					"NOK": 1.008432,
+					"USD": 0.094128,
+				},
 			},
-			statusCode: http.StatusOK,
+			LastRetrieval: time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
 		},
+		statusCode: http.StatusOK,
 	}
 
-	t.Run(tests[0].name, func(t *testing.T) {
-		defer tests[0].server.Close()
+	t.Run(test.name, func(t *testing.T) {
+		defer test.server.Close()
 
-		req, _ := http.NewRequest(http.MethodGet, tests[0].server.URL, nil)
-		res, _ := hc.Client.Do(req)
-
-		dash := model.Dashboard{}
-		decoder := json.NewDecoder(res.Body)
-
-		_ = decoder.Decode(&dash)
+		req, _ := http.NewRequest(http.MethodGet, test.server.URL+"/2", nil)
+		//res, _ := hc.Client.Do(req)
 		
+		rr := httptest.NewRecorder()
+		hc.DefaultDashboardHandler(rr, req)
+
+		fmt.Println(rr.Body.String())
+		/*
+			dash := model.Dashboard{}
+			decoder := json.NewDecoder(rr.Body)
+
+			_ = decoder.Decode(&dash)
+		*/
 	})
 }
 

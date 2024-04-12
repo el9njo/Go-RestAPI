@@ -55,7 +55,7 @@ func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
 
 func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
 	res := DB.client.Collection(collection).Doc(id)
-
+	//TODO: translate id to correctly stored doc id
 	doc, err := res.Get(DB.ctx)
 	if err != nil {
 		return nil, err
