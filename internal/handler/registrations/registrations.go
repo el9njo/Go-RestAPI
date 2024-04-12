@@ -2,6 +2,7 @@ package registrations
 
 import (
 	"assignment-2/internal/handler/dashboards"
+	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -10,8 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/go-playground/validator/v10"
 )
 
 func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -37,9 +36,13 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
+		if !notifications.CheckId(id, model.REGCOLLECTION) {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
 		if err != nil {
 			log.Println(err)
@@ -74,16 +77,14 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	config.Id, err = notifications.NextFreeId(model.REGCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-
-	lastId := len(docs)
-	config.Id = int64(lastId) + 1
 	config.LastChange = time.Now()
+
+	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
 
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
@@ -106,10 +107,14 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
+		return
+	}
+	if !notifications.CheckId(id, model.REGCOLLECTION) {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
 	}
 	newConfig := model.Configuration{}
@@ -127,6 +132,12 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
+	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
+
+	if !ValidateJSON(newConfig) {
+		log.Println("Could not validate configuration")
+	}
+
 	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
 		log.Println(err)
 		//TODO: handle error, doc does not exist
@@ -140,13 +151,10 @@ func ValidateJSON(obj model.Configuration) bool {
 	if obj.Country == "" && obj.IsoCode == "" {
 		return false
 	}
-
-	validate := validator.New()
-	err := validate.StructExcept(obj, "Id", "LastChange")
-	if err != nil {
-		log.Println(err)
+	if len(obj.Feature.TargetCurrencies) == 0 {
 		return false
 	}
+
 	return true
 }
 
@@ -155,9 +163,15 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := getIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	if !notifications.CheckId(id, model.REGCOLLECTION) {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
+		return
+	}
+	isoCode := getIsoCodeFromDoc(id)
+	notifications.TriggerRelevantWebhooks(isoCode, "DELETE")
 
-	err := db.DeleteByID(id,model.REGCOLLECTION)
+	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -166,6 +180,12 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func getIdFromUrl(url string) string {
+func GetIdFromUrl(url string) string {
 	return strings.Trim(strings.Split(url, "/")[4], " ")
+}
+
+func getIsoCodeFromDoc(id string) string {
+	config, _ := db.GetDocByID(id, model.REGCOLLECTION)
+	val := config.Data()
+	return val["IsoCode"].(string)
 }
