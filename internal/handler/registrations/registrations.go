@@ -72,23 +72,27 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Println(err)
 	}
-	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
-	if err != nil {
-		log.Println(err)
-		//TODO: handle error
-		return
-	}
+	/*
+		docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+		if err != nil {
+			log.Println(err)
+			//TODO: handle error
+			return
+		}
 
-	lastId := len(docs)
-	config.Id = int64(lastId) + 1
-	config.LastChange = time.Now()
+		lastId := len(docs)
+		config.Id = int64(lastId) + 1
+		config.LastChange = time.Now()
+	*/
 
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
 	}
 
-	db.AddDocumentWithId(config, model.REGCOLLECTION, strconv.Itoa(int(config.Id)))
+	newDoc, _ := db.AddDocument(config, model.REGCOLLECTION)
+	newDocID, _ := strconv.Atoi(newDoc.ID)
+	config.Id = int64(newDocID)
 	tmp := struct {
 		Id         string    `json:"id"`
 		LastChange time.Time `json:"lastChange"`
