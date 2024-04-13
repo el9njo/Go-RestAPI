@@ -21,7 +21,6 @@ func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http
 
 func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-
 	if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
@@ -85,9 +84,9 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	//TODO: implement caching on countries responses
 	//search with country name instead when isocode is omitted
 	if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
-		res, err = hc.Client.Get(COUNTRIESAPI + "name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
+		res, err = hc.Client.Get(COUNTRIESAPI + "/name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
 	} else {
-		res, err = hc.Client.Get(COUNTRIESAPI + "alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
+		res, err = hc.Client.Get(COUNTRIESAPI + "/alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
 	}
 	if err != nil {
 		log.Println(err)
@@ -133,7 +132,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 			Result string             `json:"result"`
 			Rates  map[string]float64 `json:"rates"`
 		}{}
-		res, err := hc.Client.Get(CURRENCYAPI + baseCur)
+		res, err := hc.Client.Get(CURRENCYAPI + "/" + baseCur)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error

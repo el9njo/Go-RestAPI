@@ -14,7 +14,7 @@ type HContext interface {
 
 type HandlerContext struct {
 	Client customhttp.HTTPClient
-	DB     db.DBContext
+	DB     *db.DBContext
 }
 
 func NewHandlerContext(db *db.DBContext, testing bool) HandlerContext {
@@ -22,10 +22,10 @@ func NewHandlerContext(db *db.DBContext, testing bool) HandlerContext {
 
 	if !testing {
 		new.Client = &customhttp.CustomClient{}
-		new.DB = *db
+		new.DB = db
 	} else {
 		new.Client = &customhttp.MockClient{}
-		new.DB = *db
+		new.DB = db
 	}
 
 	return new

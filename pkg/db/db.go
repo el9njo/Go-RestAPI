@@ -19,7 +19,7 @@ const idMappingsCollection = "database_id_mappings"
 
 type DBContext struct {
 	ctx    context.Context
-	client *firestore.Client
+	Client *firestore.Client
 }
 
 var DB DBContext
@@ -38,7 +38,7 @@ func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
 		}
 
 		// Instantiate client
-		DB.client, err = app.Firestore(DB.ctx)
+		DB.Client, err = app.Firestore(DB.ctx)
 		// Check whether there is an error when connecting to Firestore
 		if err != nil {
 			log.Println(err)
@@ -51,7 +51,8 @@ func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
 	if err != nil {
 		log.Println(err)
 	}
-	DB.client = mockclient
+	DB.Client = mockclient
+	DB.ctx = context.Background()
 
 	return &DB, server, nil
 }
@@ -75,7 +76,7 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 		return nil, err
 	}
 
-	res := DB.client.Collection(collection).Doc(storedID)
+	res := DB.Client.Collection(collection).Doc(storedID)
 	doc, err := res.Get(DB.ctx)
 	if err != nil {
 		return nil, err
@@ -87,7 +88,7 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 }
 
 func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
-	iter := DB.client.Collection(collection).Documents(DB.ctx)
+	iter := DB.Client.Collection(collection).Documents(DB.ctx)
 
 	docs, err := iter.GetAll()
 	if err != nil {
@@ -103,7 +104,7 @@ func DeleteByID(id string, collection string) error {
 		return err
 	}
 
-	_, err = DB.client.Collection(collection).Doc(storedID).Delete(DB.ctx)
+	_, err = DB.Client.Collection(collection).Doc(storedID).Delete(DB.ctx)
 	if err != nil {
 		return err
 	}
@@ -114,7 +115,7 @@ func DeleteByID(id string, collection string) error {
 }
 
 func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
-	docRef := DB.client.Collection(collection).Doc(docID)
+	docRef := DB.Client.Collection(collection).Doc(docID)
 	_, err := docRef.Create(DB.ctx, entry)
 	if err != nil {
 		return nil, err
@@ -124,7 +125,7 @@ func AddDocumentWithId(entry interface{}, collection string, docID string) (*fir
 }
 
 func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
-	id, _, err := DB.client.Collection(collection).Add(DB.ctx, entry)
+	id, _, err := DB.Client.Collection(collection).Add(DB.ctx, entry)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +182,7 @@ func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
 }
 
 func CloseDB() error {
-	err := DB.client.Close()
+	err := DB.Client.Close()
 
 	if err != nil {
 		log.Println("Error closing connection to Firestore: ", err)

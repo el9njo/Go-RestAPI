@@ -11,17 +11,11 @@ import (
 	"testing"
 	"time"
 
-	ptypes "github.com/golang/protobuf/ptypes"
 	"github.com/weathersource/go-mockfs"
-	pbs "google.golang.org/genproto/googleapis/firestore/v1"
-	"google.golang.org/protobuf/types/known/timestamppb"
-
-	"cloud.google.com/go/firestore/apiv1/firestorepb"
 )
 
 type Test struct {
 	name       string
-	server     *httptest.Server
 	response   *model.Dashboard
 	statusCode int
 }
@@ -57,12 +51,11 @@ func TestMain(m *testing.M) {
 			    "population": 10353442
 			}
 		*/
-		jsonData := `{"name":{"common":"Sweden","official":"Kingdom of Sweden","nativeName":{"swe":{"official":"Konungariket Sverige","common":"Sverige"}}},"cca2":"SE","capital":["Stockholm"],"area":450295.0,"population":10353442}`
+		jsonData := `{"name":{"common":"Sweden","official":"Kingdom of Sweden","nativeName":{"swe":{"official":"Konungariket Sverige","common":"Sverige"}}},"cca2":"SE","currencies":{"SEK":{"name":"Swedish krona","symbol":"kr"}},"capital":["Stockholm"],"latlng":[62.0,15.0],"area":450295.0,"population":10353442}`
 		fmt.Fprint(w, jsonData)
 	}))
 
 	COUNTRIESAPI = CountriesMock.URL
-	CountriesMock.URL = CountriesMock.URL + "alpha/SE/?fields=population,area,capital,cca2,name,currencies,latlng"
 
 	CurrencyMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		/*
@@ -123,111 +116,15 @@ func TestMain(m *testing.M) {
 
 	servers = append(servers, CountriesMock, CurrencyMock, WeatherMock)
 
-	dbCTX, firestoreMock, err := db.Init(true)
+	// Populate a mock document "b" in collection "C"
+	dbCTX, fsServer, err := db.Init(true)
+	firestoreMock = fsServer
 	if err != nil {
 		log.Fatal("Could not create mock services... try again")
 		return
 	}
-
-	// Populate a mock document "b" in collection "C"
-	var (
-		aTime = time.Date(2017, 1, 26, 0, 0, 0, 0, time.UTC)
-		//aTime2         = time.Date(2017, 2, 5, 0, 0, 0, 0, time.UTC)
-		aTimestamp, _ = ptypes.TimestampProto(aTime)
-		//aTimestamp2, _ = ptypes.TimestampProto(aTime2)
-		dbPath = "projects/projectID/databases/(default)"
-		path   = "projects/projectID/databases/(default)/documents/registrations/2"
-		strArr = []*firestorepb.Value{
-			{ValueType: &firestorepb.Value_StringValue{"USD"}},
-			{ValueType: &firestorepb.Value_StringValue{"EUR"}},
-			{ValueType: &firestorepb.Value_StringValue{"NOK"}},
-		}
-		pdoc = &pbs.Document{
-			Name:       path,
-			CreateTime: aTimestamp,
-			UpdateTime: aTimestamp,
-			Fields: map[string]*firestorepb.Value{
-				"Id":      {ValueType: &firestorepb.Value_IntegerValue{int64(2)}},
-				"Country": {ValueType: &firestorepb.Value_StringValue{"Sweden"}},
-				"IsoCode": {ValueType: &firestorepb.Value_StringValue{"SE"}},
-				"Feature": {ValueType: &firestorepb.Value_MapValue{
-					MapValue: &firestorepb.MapValue{
-						Fields: map[string]*firestorepb.Value{
-							"Area":         {ValueType: &firestorepb.Value_BooleanValue{true}},
-							"Capital":      {ValueType: &firestorepb.Value_BooleanValue{true}},
-							"Coordinates":  {ValueType: &firestorepb.Value_BooleanValue{true}},
-							"Population":   {ValueType: &firestorepb.Value_BooleanValue{true}},
-							"Precipiation": {ValueType: &firestorepb.Value_BooleanValue{true}},
-							"TargetCurrencies": {ValueType: &firestorepb.Value_ArrayValue{
-								ArrayValue: &firestorepb.ArrayValue{
-									Values: strArr,
-								},
-							}},
-						},
-					},
-				}},
-				"LastChange": {ValueType: &firestorepb.Value_TimestampValue{
-					TimestampValue: timestamppb.Now(),
-				}},
-			},
-		}
-	)
-	firestoreMock.AddRPC(&firestorepb.BatchGetDocumentsRequest{
-		Database:  dbPath,
-		Documents: []string{path},
-	}, &firestorepb.BatchGetDocumentsResponse{
-		Result: &firestorepb.BatchGetDocumentsResponse_Found{pdoc},
-	})
-
 	hc = NewHandlerContext(dbCTX, true)
-
 	m.Run()
-}
-
-func TestDefaultDashboardHandler(t *testing.T) {
-	test := Test{
-		name:   "basic-with-existing-config",
-		server: httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler)),
-		response: &model.Dashboard{
-			Country: "Sweden",
-			IsoCode: "SE",
-			Feats: model.Feats{
-				Temperature: -2.3,
-				Capital:     "Stockholm",
-				Coordinates: map[string]float64{
-					"lat": 62,
-					"lon": 15,
-				},
-				Population: 10353442,
-				Area:       450295,
-				TargetCurrencies: map[string]float64{
-					"EUR": 0.086773,
-					"NOK": 1.008432,
-					"USD": 0.094128,
-				},
-			},
-			LastRetrieval: time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
-		},
-		statusCode: http.StatusOK,
-	}
-
-	t.Run(test.name, func(t *testing.T) {
-		defer test.server.Close()
-
-		req, _ := http.NewRequest(http.MethodGet, test.server.URL+"/2", nil)
-		//res, _ := hc.Client.Do(req)
-		
-		rr := httptest.NewRecorder()
-		hc.DefaultDashboardHandler(rr, req)
-
-		fmt.Println(rr.Body.String())
-		/*
-			dash := model.Dashboard{}
-			decoder := json.NewDecoder(rr.Body)
-
-			_ = decoder.Decode(&dash)
-		*/
-	})
 }
 
 func TestBuildConfig(t *testing.T) {
@@ -271,25 +168,78 @@ func TestBuildConfig(t *testing.T) {
 	}
 }
 
-/*
-{
-    "country": "Sweden",
-    "isoCode": "SE",
-    "features": {
-        "temperature": -2.3,
-        "capital": "Stockholm",
-        "coordinates": {
-            "lat": 62,
-            "lon": 15
-        },
-        "population": 10353442,
-        "area": 450295,
-        "targetCurrencies": {
-            "EUR": 0.086773,
-            "NOK": 1.008432,
-            "USD": 0.094128
-        }
-    },
-    "lastRetrieval": "2024-04-05T15:15:29.764086+02:00"
+func TestBuildDashboard(t *testing.T) {
+	test := Test{
+		name: "basic-with-existing-config",
+		response: &model.Dashboard{
+			Country: "Sweden",
+			IsoCode: "SE",
+			Feats: model.Feats{
+				Temperature: -3.8,
+				Capital:     "Stockholm",
+				Coordinates: map[string]float64{
+					"lat": 62,
+					"lon": 15,
+				},
+				Population: 10353442,
+				Area:       450295,
+				TargetCurrencies: map[string]float64{
+					"EUR": 0.086773,
+					"NOK": 1.008432,
+					"USD": 0.094128,
+				},
+			},
+			LastRetrieval: time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
+		},
+		statusCode: http.StatusOK,
+	}
+
+	t.Run(test.name, func(t *testing.T) {
+		mp := map[string]interface{}{
+			"Id":         int64(2),
+			"Country":    "Sweden",
+			"IsoCode":    "SE",
+			"LastChange": time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
+			"Feature": map[string]interface{}{
+				"Temperature":      true,
+				"Precipiation":     false,
+				"Capital":          true,
+				"Coordinates":      true,
+				"Population":       true,
+				"Area":             true,
+				"TargetCurrencies": []interface{}{"EUR", "NOK", "USD"},
+			},
+		}
+
+		config := BuildConfig(mp)
+		dash := hc.BuildDashboard(config)
+
+		if !reflect.DeepEqual(dash, test.response) {
+			if dash.Country != test.response.Country {
+				t.Errorf("Got: %v\texpected: %v", dash.Country, test.response.Country)
+			}
+			if dash.IsoCode != test.response.IsoCode {
+				t.Errorf("Got: %v\texpected: %v", dash.IsoCode, test.response.IsoCode)
+			}
+			if dash.Feats.Capital != test.response.Feats.Capital {
+				t.Errorf("Got: %v\texpected: %v", dash.Country, test.response.Feats.Capital)
+			}
+			if dash.Feats.Area != test.response.Feats.Area {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.Area, test.response.Feats.Area)
+			}
+			if !reflect.DeepEqual(dash.Feats.Coordinates, test.response.Feats.Coordinates) {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.Coordinates, test.response.Feats.Coordinates)
+			}
+			if dash.Feats.Population != test.response.Feats.Population {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.Population, test.response.Feats.Population)
+			}
+			if dash.Feats.Precipiation != test.response.Feats.Precipiation {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.Precipiation, test.response.Feats.Precipiation)
+			}
+			if !reflect.DeepEqual(dash.Feats.TargetCurrencies, test.response.Feats.TargetCurrencies) {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.TargetCurrencies, test.response.Feats.TargetCurrencies)
+			}
+			// not testing lastretrieval because that is alway now, so will always fail
+		}
+	})
 }
-*/
