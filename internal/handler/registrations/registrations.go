@@ -78,7 +78,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 	}
 	config.LastChange = time.Now()
-	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+	notifications.TriggerRelevantWebhooks(config.IsoCode, handler.REGISTERCONFIG)
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
@@ -127,7 +127,7 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
+	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), handler.CHANGECONFIG)
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
@@ -164,7 +164,7 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	isoCode := getIsoCodeFromDoc(id)
-	notifications.TriggerRelevantWebhooks(isoCode, "DELETE")
+	notifications.TriggerRelevantWebhooks(isoCode, handler.DELETETCONFIG)
 
 	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
