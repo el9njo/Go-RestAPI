@@ -34,7 +34,12 @@ func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Requ
 	m := doc.Data()
 	config := BuildConfig(m)
 
-	resp := hc.BuildDashboard(config)
+	resp, err := hc.BuildDashboard(config)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "could not build dashboard", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
@@ -65,7 +70,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 	return config
 }
 
-func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashboard {
+func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dashboard, error) {
 	dash := model.Dashboard{
 		Country:       config.Country,
 		IsoCode:       config.IsoCode,
@@ -78,30 +83,42 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	//so in the case when we do that, oneInstance points to the single entry in the array
 	features := config.Feature
 
-	res := &http.Response{}
-	var err error
+	tmp, ok := hc.CountriesCache.Get(config.IsoCode)
+	if !ok { //search with country name instead when isocode is omitted
+		if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
+			res, err := hc.Client.Get(COUNTRIESAPI + "/name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
+			if err != nil {
+				log.Println(err)
 
-	//TODO: implement caching on countries responses
-	//search with country name instead when isocode is omitted
-	if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
-		res, err = hc.Client.Get(COUNTRIESAPI + "/name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
-	} else {
-		res, err = hc.Client.Get(COUNTRIESAPI + "/alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
-	}
-	if err != nil {
-		log.Println(err)
-		//TODO: something else here
-	}
+				return model.Dashboard{}, err
+			}
+			err = customjson.Decode(res.Body, &countryRes)
+			if err != nil {
+				log.Println(err)
 
-	if dash.IsoCode == "" {
-		err = customjson.Decode(res.Body, &countryRes)
-	} else {
-		err = customjson.Decode(res.Body, &oneInstance)
+				return model.Dashboard{}, err
+			}
+			res.Body.Close()
+		} else {
+			res, err := hc.Client.Get(COUNTRIESAPI + "/alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
+			if err != nil {
+				log.Println(err)
+
+				return model.Dashboard{}, err
+			}
+			err = customjson.Decode(res.Body, &oneInstance)
+			if err != nil {
+				log.Println(err)
+
+				return model.Dashboard{}, err
+			}
+			res.Body.Close()
+		}
+
+		hc.CountriesCache.Put(oneInstance.IsoCode, countryRes[0]) //caching the instance because it did not exist
+		tmp = countryRes[0]
 	}
-	if err != nil {
-		log.Println(err)
-		//TODO: handle error
-	}
+	countryRes[0] = tmp.(model.CountriesAPIResponse)
 
 	baseCur := "" //used when requesting currency
 	for key := range oneInstance.Mp {
@@ -124,8 +141,6 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	dash.Feats.Coordinates = make(map[string]float64)
 	dash.Feats.Coordinates["lat"] = oneInstance.Latlng[0]
 	dash.Feats.Coordinates["lon"] = oneInstance.Latlng[1]
-
-	res.Body.Close()
 
 	if len(features.TargetCurrencies) > 0 {
 		tmp := struct {
@@ -193,5 +208,5 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		dash.Feats.Coordinates = map[string]float64{}
 	}
 
-	return dash
+	return dash, nil
 }

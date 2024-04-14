@@ -25,7 +25,7 @@ type Test struct {
 
 var servers []*httptest.Server
 
-var hc HandlerContext
+var hc *HandlerContext
 var firestoreMock *mockfs.MockServer
 
 func TestMain(m *testing.M) {
@@ -212,7 +212,7 @@ func TestBuildDashboard(t *testing.T) {
 		}
 
 		config := BuildConfig(mp)
-		dash := hc.BuildDashboard(config)
+		dash, _ := hc.BuildDashboard(config)
 
 		if !reflect.DeepEqual(dash, test.response) {
 			if dash.Country != test.response.Country {
