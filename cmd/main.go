@@ -32,6 +32,7 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.REGPATH+"{id}", registrations.DefaultRegistrationHandler)
 	mux.HandleFunc(handler.DASHPATH+"{id}", hc.HandleDashboardGet)
 	mux.HandleFunc(handler.NOTIFPATH, notifications.DefaultNotificationHandler)
 	mux.HandleFunc(handler.STATUSPATH, status.GetStatus)

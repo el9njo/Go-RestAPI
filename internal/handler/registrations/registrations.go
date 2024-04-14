@@ -8,8 +8,6 @@ import (
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -36,13 +34,9 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
-		if !notifications.CheckId(id, model.REGCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
-			return
-		}
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
 		if err != nil {
 			log.Println(err)
@@ -55,7 +49,6 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		customjson.Encode(w, &config)
 		return
 	}
-
 	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
@@ -78,31 +71,44 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 	}
 	config.LastChange = time.Now()
-	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
 	}
 
-	newDoc, _ := db.AddDocument(config, model.REGCOLLECTION)
-	newDocID, _ := strconv.Atoi(newDoc.ID)
-	config.Id = int64(newDocID)
-	tmp := struct {
-		Id         string    `json:"id"`
-		LastChange time.Time `json:"lastChange"`
-	}{
-		Id:         strconv.Itoa(int(config.Id)),
-		LastChange: config.LastChange,
+	id, err := db.GetLastAddedId(model.REGCOLLECTION)
+	
+	if err != nil {
+		log.Println(err)
+		return
 	}
 
+	id++
+	config.Id = id
+	_, err = db.AddDocument(config, model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+	w.Header().Set("content-type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	tmp := struct {
+		Id         int64     `json:"id"`
+		LastChange time.Time `json:"lastChange"`
+	}{
+		Id:         config.Id,
+		LastChange: config.LastChange,
+	}
 	customjson.Encode[struct {
-		Id         string    `json:"id"`
+		Id         int64     `json:"id"`
 		LastChange time.Time `json:"lastChange"`
 	}](w, &tmp)
 }
 
 func handlePut(w http.ResponseWriter, r *http.Request) {
-	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := r.PathValue("id")
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
@@ -158,7 +164,7 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
+	id := r.PathValue("id")
 	if !notifications.CheckId(id, model.REGCOLLECTION) {
 		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
@@ -173,10 +179,6 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func GetIdFromUrl(url string) string {
-	return strings.Trim(strings.Split(url, "/")[4], " ")
 }
 
 func getIsoCodeFromDoc(id string) string {

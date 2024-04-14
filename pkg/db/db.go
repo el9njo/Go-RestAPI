@@ -65,9 +65,22 @@ func translateID(id string, collection string) (string, error) {
 	}
 
 	mp := docs[0].Data() //retrieves the stored id in the correct mapping of collection
-	storedID := mp[collection].(map[string]interface{})[id].(string)
+	mappings := mp[collection].(map[string]interface{})
+	found := false
 
-	return storedID, nil
+	for key := range mappings {
+		if key == id {
+			found = true
+			break
+		}
+	}
+	storedID := ""
+	if found {
+		storedID = mp[collection].(map[string]interface{})[id].(string)
+		return storedID, nil
+	}
+
+	return "", errors.New("could not find document with id: " + id)
 }
 
 func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
@@ -146,25 +159,33 @@ func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, 
 	return id, nil
 }
 
+func GetLastAddedId(collection string) (int64, error) {
+	docs, err := GetAllInCollection(idMappingsCollection)
+	if err != nil {
+		return -1, err
+	}
+	log.Println(collection, docs[1].Data())
+	lastId := docs[1].Data()[collection].(int64)
+
+	return lastId, nil
+}
+
 func addNewIDMapping(collection string, docID string, docs []*firestore.DocumentSnapshot) (string, error) {
 	userKnownId := ""
 
 	lastIds := docs[1].Data()
-	log.Println(lastIds[collection].(string))
-	lastID, err := strconv.Atoi(lastIds[collection].(string)) //converts the last ID to an integer
-	if err != nil {
-		return "", err
-	}
-	lastID++ //increase the latest ID by one
 
-	userKnownId = strconv.Itoa(lastID)
-	lastIds[collection] = userKnownId
+	lastID := lastIds[collection].(int64) //converts the last ID to an integer
+	lastID++                              //increase the latest ID by one
+
+	userKnownId = strconv.Itoa(int(lastID))
+	lastIds[collection] = lastID
 
 	idMappings := docs[0].Data()
 	idMappings[collection].(map[string]interface{})[userKnownId] = docID //adds a new "userknownid" : "docID" pair to the document
 
 	OverWriteDocument(docs[0].Ref, idMappings) // writes the updated mappings to document
-	OverWriteDocument(docs[1].Ref, lastIds)	//writes the new latest id to the document
+	OverWriteDocument(docs[1].Ref, lastIds)    //writes the new latest id to the document
 
 	return userKnownId, nil
 }
