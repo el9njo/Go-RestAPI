@@ -78,7 +78,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id, err := db.GetLastAddedId(model.REGCOLLECTION)
-	
+
 	if err != nil {
 		log.Println(err)
 		return
@@ -162,10 +162,6 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !notifications.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
 	isoCode := getIsoCodeFromDoc(id)
 	notifications.TriggerRelevantWebhooks(isoCode, handler.DELETETCONFIG)
 
