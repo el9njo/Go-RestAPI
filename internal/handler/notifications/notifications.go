@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -32,7 +31,7 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleGet(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
+	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
@@ -56,7 +55,20 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
+	id, err := db.GetLastAddedId(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	id++
+	webhook.Id = id
+
+	_, err = db.AddDocument(webhook, model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	outputId := struct {
 		Id string `json:"id"`
 	}{
@@ -71,7 +83,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
+	id := r.PathValue("id")
 
 	if id != "" {
 		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
