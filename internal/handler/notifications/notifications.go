@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
@@ -165,13 +166,13 @@ func buildTriggerOutput(values map[string]interface{}) []byte {
 
 func checkEvent(event string) bool {
 	switch event {
-	case "REGISTER":
+	case handler.REGISTERCONFIG:
 		return true
-	case "CHANGE":
+	case handler.CHANGECONFIG:
 		return true
-	case "DELETE":
+	case handler.DELETETCONFIG:
 		return true
-	case "INVOKE":
+	case handler.INVOKEDASHBOARD:
 		return true
 	default:
 		return false
