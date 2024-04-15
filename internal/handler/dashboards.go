@@ -115,7 +115,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dash
 			res.Body.Close()
 		}
 
-		hc.CountriesCache.Put(oneInstance.IsoCode, countryRes[0]) //caching the instance because it did not exist
+		hc.CountriesCache.Put(oneInstance.IsoCode, countryRes[0]) //caching the instance because it did not exist in the cache
 		tmp = countryRes[0]
 	}
 	countryRes[0] = tmp.(model.CountriesAPIResponse)
@@ -150,7 +150,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dash
 		res, err := hc.Client.Get(CURRENCYAPI + "/" + baseCur)
 		if err != nil {
 			log.Println(err)
-			//TODO: handle error
+			return model.Dashboard{}, err
 		}
 		err = customjson.Decode[struct {
 			Result string             `json:"result"`

@@ -190,8 +190,20 @@ func addNewIDMapping(collection string, docID string, docs []*firestore.Document
 	return userKnownId, nil
 }
 
-func removeIDMapping(collection string, docID string) {
+func removeIDMapping(collection string, userKnownId string) error {
+	docs, err := GetAllInCollection(idMappingsCollection)
+	if err != nil {
+		return err
+	}
+	mp := docs[0].Data()
 
+	delete(mp[collection].(map[string]interface{}), userKnownId)
+	err = OverWriteDocument(docs[0].Ref, mp)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
