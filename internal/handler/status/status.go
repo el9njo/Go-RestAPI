@@ -24,7 +24,7 @@ func setResult(result *model.StatusResponse) {
 	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
-	//result.NotificationDB = getEndpointStatusCode()
+	result.NotificationDB = checkDatabaseStatus()
 	result.Webhooks = getWebhookCount()
 	result.Uptime = time.Since(StartTime).Round(time.Millisecond * 10).Seconds()
 	result.Version = handler.VERSION
@@ -59,4 +59,12 @@ func getWebhookCount() int {
 	}
 	length := int(len(webhooks))
 	return length
+}
+func checkDatabaseStatus() int {
+	_, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+
+	return http.StatusOK
 }
