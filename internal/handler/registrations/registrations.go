@@ -8,6 +8,7 @@ import (
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -77,7 +78,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id, err := db.GetLastAddedId(model.REGCOLLECTION)
-	
+
 	if err != nil {
 		log.Println(err)
 		return
@@ -161,12 +162,52 @@ func ValidateJSON(obj model.Configuration) bool {
 
 func handlePatch(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id != "" {
+
+	if id == "" {
 		http.Error(w, "provide endpoint with id, when using: "+http.MethodPatch, http.StatusBadRequest)
+		return
+	}
+	changedConfig := make(map[string]interface{})
+	err := customjson.Decode(r.Body, &changedConfig)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error decoding body", http.StatusInternalServerError)
 	}
 
-	
+	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error fetching old configuration", http.StatusInternalServerError)
+	}
+	mp := doc.Data()
+	changedConfig = mergeConfigurations(mp, changedConfig)
 
+	err = db.OverWriteDocument(doc.Ref, changedConfig)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error while merging new config with old", http.StatusInternalServerError)
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[string]interface{} {
+	result := oldConfig
+	for key := range oldConfig {
+		for k := range changedValues {
+			if strings.EqualFold(key, k) {
+				oldSubmap, oldOk := oldConfig[key].(map[string]interface{})
+				newSubmap, newOk := changedValues[k].(map[string]interface{})
+				if oldOk && newOk {
+					subMapMerge := mergeConfigurations(oldSubmap, newSubmap)
+					result[key] = subMapMerge
+				} else {
+					result[key] = changedValues[k]
+				}
+			}
+		}
+	}
+
+	return result
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {

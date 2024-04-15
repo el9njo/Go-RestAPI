@@ -9,14 +9,14 @@ type Configuration struct {
 	Id         int64     `json:"id,omitempty"`
 	Country    string    `json:"country,omitempty"`
 	IsoCode    string    `json:"isoCode,omitempty"`
-	Feature    Features  `json:"features"`
+	Feature    Feature   `json:"feature,omitempty"`
 	LastChange time.Time `json:"lastChange,omitempty"`
 }
 
 // representing features for a dashboard
-type Features struct {
+type Feature struct {
 	Temperature      bool     `json:"temperature"`
-	Precipiation     bool     `json:"precipiation"`
+	Precipitation    bool     `json:"precipitation"`
 	Capital          bool     `json:"capital"`
 	Coordinates      bool     `json:"coordinates"`
 	Population       bool     `json:"population"`

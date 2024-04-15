@@ -56,7 +56,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 
 	feats := mp["Feature"].(map[string]interface{})
 	config.Feature.Temperature = feats["Temperature"].(bool)
-	config.Feature.Precipiation = feats["Precipiation"].(bool)
+	config.Feature.Precipitation = feats["Precipiation"].(bool)
 	config.Feature.Capital = feats["Capital"].(bool)
 	config.Feature.Coordinates = feats["Coordinates"].(bool)
 	config.Feature.Population = feats["Population"].(bool)
@@ -175,7 +175,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dash
 		res.Body.Close()
 	}
 
-	if features.Precipiation || features.Temperature {
+	if features.Precipitation || features.Temperature {
 		tmp := struct {
 			Current map[string]interface{} `json:"current"`
 		}{}
@@ -195,7 +195,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dash
 			//TODO: handle error
 		}
 
-		if features.Precipiation {
+		if features.Precipitation {
 			dash.Feats.Precipiation = tmp.Current["precipitation"].(float64)
 		}
 		if features.Temperature {

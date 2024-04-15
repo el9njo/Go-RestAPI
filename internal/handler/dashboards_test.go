@@ -149,9 +149,9 @@ func TestBuildConfig(t *testing.T) {
 		Country:    "USA",
 		IsoCode:    "US",
 		LastChange: mp["LastChange"].(time.Time),
-		Feature: model.Features{
+		Feature: model.Feature{
 			Temperature:      true,
-			Precipiation:     false,
+			Precipitation:     false,
 			Capital:          true,
 			Coordinates:      false,
 			Population:       true,
