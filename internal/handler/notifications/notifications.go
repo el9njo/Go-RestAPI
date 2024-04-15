@@ -36,10 +36,6 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
-			return
-		}
 		output := getWithId(id)
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
@@ -57,11 +53,6 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 	if !checkEvent(webhook.Event) {
 		http.Error(w, "Invalid event", http.StatusBadRequest)
-		return
-	}
-	webhook.Id, err = NextFreeId(model.NOTIFICATIONCOLLECTION)
-	if err != nil {
-		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -83,10 +74,6 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
-		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
-			return
-		}
 		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
 		if err != nil {
 			http.Error(w, "Error while trying to delete specified webhook", http.StatusInternalServerError)
@@ -177,43 +164,4 @@ func checkEvent(event string) bool {
 	default:
 		return false
 	}
-}
-
-func CheckId(id string, collection string) bool {
-	webhooks, _ := db.GetAllInCollection(collection)
-
-	for _, webhook := range webhooks {
-		values := webhook.Data()
-		idInt, err := strconv.Atoi(id)
-		if err != nil {
-			return false
-		}
-		if int64(idInt) == values["Id"].(int64) {
-			return true
-		}
-	}
-	return false
-}
-
-func NextFreeId(collection string) (int64, error) {
-	docs, err := db.GetAllInCollection(collection)
-	if err != nil {
-		return -1, err
-	}
-
-	i := 0
-	for _, doc := range docs {
-		values := doc.Data()
-		id := values["Id"].(int64)
-		newDocId := int64(i) + 1
-		if len(strconv.Itoa(int(newDocId))) < len(strconv.Itoa(int(id))) {
-			i--
-		} else if newDocId != id {
-			return newDocId, nil
-		}
-		i++
-	}
-	lastId := len(docs)
-	newDocId := int64(lastId) + 1
-	return newDocId, nil
 }

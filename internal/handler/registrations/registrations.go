@@ -39,10 +39,6 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
-		if !notifications.CheckId(id, model.REGCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
-			return
-		}
 		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
 		if err != nil {
 			log.Println(err)
@@ -108,10 +104,6 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
 		return
 	}
-	if !notifications.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
 	newConfig := model.Configuration{}
 	err := customjson.Decode(r.Body, &newConfig)
 	if err != nil {
@@ -159,10 +151,6 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := GetIdFromUrl(r.URL.Path) // retrieves id, and trims any spaces
-	if !notifications.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
 	isoCode := getIsoCodeFromDoc(id)
 	notifications.TriggerRelevantWebhooks(isoCode, handler.DELETETCONFIG)
 
