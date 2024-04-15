@@ -60,3 +60,11 @@ func getWebhookCount() int {
 	length := int(len(webhooks))
 	return length
 }
+func checkDatabaseStatus() int {
+	_, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+
+	return http.StatusOK
+}
