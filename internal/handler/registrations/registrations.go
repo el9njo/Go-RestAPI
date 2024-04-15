@@ -160,6 +160,12 @@ func ValidateJSON(obj model.Configuration) bool {
 }
 
 func handlePatch(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id != "" {
+		http.Error(w, "provide endpoint with id, when using: "+http.MethodPatch, http.StatusBadRequest)
+	}
+
+	
 
 }
 

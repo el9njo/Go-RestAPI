@@ -16,6 +16,7 @@ import (
 )
 
 const idMappingsCollection = "database_id_mappings"
+const NONE = ""
 
 type DBContext struct {
 	ctx    context.Context
@@ -128,8 +129,16 @@ func DeleteByID(id string, collection string) error {
 }
 
 func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
-	docRef := DB.Client.Collection(collection).Doc(docID)
-	_, err := docRef.Create(DB.ctx, entry)
+	docRef, _, err := DB.Client.Collection(collection).Add(DB.ctx, entry)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := GetAllInCollection(idMappingsCollection)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = addNewIDMapping(collection, docRef.ID, docID, docs)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +158,7 @@ func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, 
 		return nil, err
 	}
 
-	userKnownId, err := addNewIDMapping(collection, id.ID, docs)
+	userKnownId, err := addNewIDMapping(collection, id.ID, NONE, docs)
 	if err != nil {
 		return nil, err
 	}
@@ -170,16 +179,21 @@ func GetLastAddedId(collection string) (int64, error) {
 	return lastId, nil
 }
 
-func addNewIDMapping(collection string, docID string, docs []*firestore.DocumentSnapshot) (string, error) {
+func addNewIDMapping(collection string, docID, createdID string, docs []*firestore.DocumentSnapshot) (string, error) {
 	userKnownId := ""
+	var lastID int64
 
 	lastIds := docs[1].Data()
 
-	lastID := lastIds[collection].(int64) //converts the last ID to an integer
-	lastID++                              //increase the latest ID by one
-
-	userKnownId = strconv.Itoa(int(lastID))
-	lastIds[collection] = lastID
+	if createdID != NONE {
+		userKnownId = createdID
+		lastIds[collection] = createdID
+	} else {
+		lastID = lastIds[collection].(int64) //converts the last ID to an integer
+		lastID++                             //increase the latest ID by one
+		userKnownId = strconv.Itoa(int(lastID))
+		lastIds[collection] = lastID
+	}
 
 	idMappings := docs[0].Data()
 	idMappings[collection].(map[string]interface{})[userKnownId] = docID //adds a new "userknownid" : "docID" pair to the document
