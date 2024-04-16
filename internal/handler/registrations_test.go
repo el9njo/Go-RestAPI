@@ -1,4 +1,4 @@
-package registrations
+package handler
 
 import (
 	"reflect"

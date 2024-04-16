@@ -1,4 +1,4 @@
-package registrations
+package handler
 
 import (
 	"assignment-2/internal/handler/notifications"
