@@ -1,10 +1,9 @@
-package notifications
+package handler
 
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -13,15 +12,15 @@ import (
 	"time"
 )
 
-func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		handleGet(w, r)
+		hc.handleNotificationsGet(w, r)
 	case http.MethodPost:
-		handlePost(w, r)
+		hc.handleNotificationsPost(w, r)
 	case http.MethodDelete:
-		handleDelete(w, r)
+		hc.handleNotificationsDelete(w, r)
 	default:
 		{
 			output := "Method not allowed, use one of the following methods:\n"
@@ -31,24 +30,24 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handleGet(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
+		if !hc.CheckId(id, model.NOTIFICATIONCOLLECTION) {
 			http.Error(w, "Invalid ID", http.StatusBadRequest)
 			return
 		}
-		output := getWithId(id)
+		output := hc.getWithId(id)
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		output := getWithoutId()
+		output := hc.getWithoutId()
 		customjson.Encode[[]model.WebhookRegistration](w, &output)
 	}
 }
 
-func handlePost(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http.Request) {
 	webhook := model.WebhookRegistration{}
 	err := customjson.Decode(r.Body, &webhook)
 	if err != nil {
@@ -59,13 +58,13 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid event", http.StatusBadRequest)
 		return
 	}
-	webhook.Id, err = NextFreeId(model.NOTIFICATIONCOLLECTION)
+	webhook.Id, err = hc.NextFreeId(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
+	hc.DB.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
 	outputId := struct {
 		Id string `json:"id"`
 	}{
@@ -79,15 +78,15 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}](w, &outputId)
 }
 
-func handleDelete(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleNotificationsDelete(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
-		if !CheckId(id, model.NOTIFICATIONCOLLECTION) {
+		if !hc.CheckId(id, model.NOTIFICATIONCOLLECTION) {
 			http.Error(w, "Invalid ID", http.StatusBadRequest)
 			return
 		}
-		err := db.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
+		err := hc.DB.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
 		if err != nil {
 			http.Error(w, "Error while trying to delete specified webhook", http.StatusInternalServerError)
 			return
@@ -98,8 +97,8 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func TriggerRelevantWebhooks(country string, event string) {
-	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) {
+	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		log.Println("Error while fetching all webhooks from database")
 		return
@@ -115,8 +114,8 @@ func TriggerRelevantWebhooks(country string, event string) {
 	}
 }
 
-func getWithId(id string) model.WebhookRegistration {
-	webhook, err := db.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
+func (hc *HandlerContext) getWithId(id string) model.WebhookRegistration {
+	webhook, err := hc.DB.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -127,8 +126,8 @@ func getWithId(id string) model.WebhookRegistration {
 	return output
 }
 
-func getWithoutId() []model.WebhookRegistration {
-	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+func (hc *HandlerContext) getWithoutId() []model.WebhookRegistration {
+	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -179,8 +178,8 @@ func checkEvent(event string) bool {
 	}
 }
 
-func CheckId(id string, collection string) bool {
-	webhooks, _ := db.GetAllInCollection(collection)
+func (hc *HandlerContext) CheckId(id string, collection string) bool {
+	webhooks, _ := hc.DB.GetAllInCollection(collection)
 
 	for _, webhook := range webhooks {
 		values := webhook.Data()
@@ -195,8 +194,8 @@ func CheckId(id string, collection string) bool {
 	return false
 }
 
-func NextFreeId(collection string) (int64, error) {
-	docs, err := db.GetAllInCollection(collection)
+func (hc *HandlerContext) NextFreeId(collection string) (int64, error) {
+	docs, err := hc.DB.GetAllInCollection(collection)
 	if err != nil {
 		return -1, err
 	}

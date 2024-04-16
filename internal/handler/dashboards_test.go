@@ -10,8 +10,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/weathersource/go-mockfs"
 )
 
 type Test struct {
@@ -26,7 +24,6 @@ type Test struct {
 var servers []*httptest.Server
 
 var hc *HandlerContext
-var firestoreMock *mockfs.MockServer
 
 func TestMain(m *testing.M) {
 	CountriesMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +147,7 @@ func TestBuildConfig(t *testing.T) {
 		LastChange: mp["LastChange"].(time.Time),
 		Feature: model.Feature{
 			Temperature:      true,
-			Precipitation:     false,
+			Precipitation:    false,
 			Capital:          true,
 			Coordinates:      false,
 			Population:       true,

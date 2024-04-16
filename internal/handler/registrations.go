@@ -1,29 +1,27 @@
 package handler
 
 import (
-	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 )
 
-func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		handleGet(w, r)
+		hc.handleDashboardGet(w, r)
 	case http.MethodPost:
-		handlePost(w, r)
+		hc.handlePost(w, r)
 	case http.MethodPut:
-		handlePut(w, r)
+		hc.handlePut(w, r)
 	case http.MethodPatch:
-		handlePatch(w, r)
+		hc.handlePatch(w, r)
 	case http.MethodDelete:
-		handleDelete(w, r)
+		hc.handleDelete(w, r)
 	default:
 		{
 			output := "Method not allowed, use one of the following methods:\n"
@@ -33,11 +31,11 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handleGet(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
-		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+		doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
@@ -45,11 +43,11 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		}
 
 		m := doc.Data()
-		config := handler.BuildConfig(m)
+		config := BuildConfig(m)
 		customjson.Encode(w, &config)
 		return
 	}
-	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+	docs, err := hc.DB.GetAllInCollection(model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -57,13 +55,13 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	configs := make([]model.Configuration, 0)
 	for _, doc := range docs {
-		config := handler.BuildConfig(doc.Data())
+		config := BuildConfig(doc.Data())
 		configs = append(configs, config)
 	}
 	customjson.Encode[[]model.Configuration](w, &configs)
 }
 
-func handlePost(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handlePost(w http.ResponseWriter, r *http.Request) {
 	config := model.Configuration{}
 
 	err := customjson.Decode(r.Body, &config)
@@ -76,7 +74,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := db.GetLastAddedId(model.REGCOLLECTION)
+	id, err := hc.DB.GetLastAddedId(model.REGCOLLECTION)
 
 	if err != nil {
 		log.Println(err)
@@ -85,13 +83,13 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 
 	id++
 	config.Id = id
-	_, err = db.AddDocument(config, model.REGCOLLECTION)
+	_, err = hc.DB.AddDocument(config, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		return
 	}
 
-	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+	hc.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	tmp := struct {
@@ -107,14 +105,14 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}](w, &tmp)
 }
 
-func handlePut(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handlePut(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
 		return
 	}
-	if !notifications.CheckId(id, model.REGCOLLECTION) {
+	if !hc.CheckId(id, model.REGCOLLECTION) {
 		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
 	}
@@ -124,7 +122,7 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		//TODO: handle error
 	}
-	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -133,13 +131,13 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
+	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
 	}
 
-	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
+	if err := hc.DB.OverWriteDocument(doc.Ref, newConfig); err != nil {
 		log.Println(err)
 		//TODO: handle error, doc does not exist
 		return
@@ -159,7 +157,7 @@ func ValidateJSON(obj model.Configuration) bool {
 	return true
 }
 
-func handlePatch(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handlePatch(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	if id == "" {
@@ -173,7 +171,7 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "error decoding body", http.StatusInternalServerError)
 	}
 
-	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		http.Error(w, "error fetching old configuration", http.StatusInternalServerError)
@@ -181,7 +179,7 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 	mp := doc.Data()
 	changedConfig = mergeConfigurations(mp, changedConfig)
 
-	err = db.OverWriteDocument(doc.Ref, changedConfig)
+	err = hc.DB.OverWriteDocument(doc.Ref, changedConfig)
 	if err != nil {
 		log.Println(err)
 		http.Error(w, "error while merging new config with old", http.StatusInternalServerError)
@@ -209,16 +207,16 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 	return result
 }
 
-func handleDelete(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !notifications.CheckId(id, model.REGCOLLECTION) {
+	if !hc.CheckId(id, model.REGCOLLECTION) {
 		http.Error(w, "Invalid ID", http.StatusBadRequest)
 		return
 	}
-	isoCode := getIsoCodeFromDoc(id)
-	notifications.TriggerRelevantWebhooks(isoCode, "DELETE")
+	isoCode := hc.getIsoCodeFromDoc(id)
+	hc.TriggerRelevantWebhooks(isoCode, "DELETE")
 
-	err := db.DeleteByID(id, model.REGCOLLECTION)
+	err := hc.DB.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -227,8 +225,8 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func getIsoCodeFromDoc(id string) string {
-	config, _ := db.GetDocByID(id, model.REGCOLLECTION)
+func (hc *HandlerContext) getIsoCodeFromDoc(id string) string {
+	config, _ := hc.DB.GetDocByID(id, model.REGCOLLECTION)
 	val := config.Data()
 	return val["IsoCode"].(string)
 }
