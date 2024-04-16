@@ -44,7 +44,7 @@ type Dashboard struct {
 
 type Feats struct {
 	Temperature      float64            `json:"temperature,omitempty"`
-	Precipiation     float64            `json:"precipiation,omitempty"`
+	Precipitation     float64            `json:"precipitation,omitempty"`
 	Capital          string             `json:"capital,omitempty"`
 	Coordinates      map[string]float64 `json:"coordinates,omitempty"`
 	Population       int                `json:"population,omitempty"`

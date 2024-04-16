@@ -196,7 +196,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dash
 		}
 
 		if features.Precipitation {
-			dash.Feats.Precipiation = tmp.Current["precipitation"].(float64)
+			dash.Feats.Precipitation = tmp.Current["precipitation"].(float64)
 		}
 		if features.Temperature {
 			dash.Feats.Temperature = tmp.Current["temperature_2m"].(float64)

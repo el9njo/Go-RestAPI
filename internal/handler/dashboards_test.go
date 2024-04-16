@@ -233,8 +233,8 @@ func TestBuildDashboard(t *testing.T) {
 			if dash.Feats.Population != test.response.Feats.Population {
 				t.Errorf("Got: %v\texpected: %v", dash.Feats.Population, test.response.Feats.Population)
 			}
-			if dash.Feats.Precipiation != test.response.Feats.Precipiation {
-				t.Errorf("Got: %v\texpected: %v", dash.Feats.Precipiation, test.response.Feats.Precipiation)
+			if dash.Feats.Precipitation != test.response.Feats.Precipitation {
+				t.Errorf("Got: %v\texpected: %v", dash.Feats.Precipitation, test.response.Feats.Precipitation)
 			}
 			if !reflect.DeepEqual(dash.Feats.TargetCurrencies, test.response.Feats.TargetCurrencies) {
 				t.Errorf("Got: %v\texpected: %v", dash.Feats.TargetCurrencies, test.response.Feats.TargetCurrencies)

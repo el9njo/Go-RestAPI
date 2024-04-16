@@ -14,7 +14,7 @@ func TestMergeConfigurations(t *testing.T) {
 		"LastChange": time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
 		"Feature": map[string]interface{}{
 			"Temperature":      true,
-			"Precipitation":     false,
+			"Precipitation":    false,
 			"Capital":          true,
 			"Coordinates":      true,
 			"Population":       true,
@@ -27,26 +27,25 @@ func TestMergeConfigurations(t *testing.T) {
 		"country": "Norway",
 		"isoCode": "NO",
 		"feature": map[string]interface{}{
-			"precipitation": true,
-			"targetCurrencies": []interface{}{"EUR","USD"},
+			"precipitation":    true,
+			"targetCurrencies": []interface{}{"EUR", "USD"},
 		},
 	}
 
 	expected := map[string]interface{}{
-		"Id":         int64(2),	
-		"Country": "Norway",
-		"IsoCode": "NO",
+		"Id":         int64(2),
+		"Country":    "Norway",
+		"IsoCode":    "NO",
 		"LastChange": time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
 		"Feature": map[string]interface{}{
 			"Temperature":      true,
-			"Precipitation":     true,
+			"Precipitation":    true,
 			"Capital":          true,
 			"Coordinates":      true,
 			"Population":       true,
 			"Area":             true,
 			"TargetCurrencies": []interface{}{"EUR", "USD"},
 		},
-
 	}
 
 	got := mergeConfigurations(oldConfig, mergeConfig)
