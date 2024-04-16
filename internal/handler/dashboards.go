@@ -3,7 +3,6 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
 	"log"
 	"net/http"
 	"strconv"
@@ -25,7 +24,7 @@ func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
 	}
-	doc, err := db.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
 	if err != nil {
 		log.Println(err)
 		//TODO: do something else

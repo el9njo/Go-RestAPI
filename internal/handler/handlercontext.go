@@ -15,11 +15,11 @@ type HContext interface {
 
 type HandlerContext struct {
 	Client customhttp.HTTPClient
-	DB     *db.DBContext
+	DB     db.DBContext
 	CountriesCache cache.Cache
 }
 
-func NewHandlerContext(db *db.DBContext, testing bool) *HandlerContext {
+func NewHandlerContext(db db.DBContext, testing bool) *HandlerContext {
 	new := HandlerContext{}
 
 	if !testing {

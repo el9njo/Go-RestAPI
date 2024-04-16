@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	creds, _, err := db.Init(false)
+	creds, err := db.Init(false)
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)
 		return

@@ -117,8 +117,7 @@ func TestMain(m *testing.M) {
 	servers = append(servers, CountriesMock, CurrencyMock, WeatherMock)
 
 	// Populate a mock document "b" in collection "C"
-	dbCTX, fsServer, err := db.Init(true)
-	firestoreMock = fsServer
+	dbCTX, err := db.Init(true)
 	if err != nil {
 		log.Fatal("Could not create mock services... try again")
 		return

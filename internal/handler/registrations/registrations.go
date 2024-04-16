@@ -1,7 +1,6 @@
 package registrations
 
 import (
-	"assignment-2/internal/handler"
 	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"

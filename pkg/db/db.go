@@ -11,56 +11,67 @@ import (
 	"google.golang.org/api/option"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-
-	mockfs "github.com/weathersource/go-mockfs"
 )
 
 const idMappingsCollection = "database_id_mappings"
 const NONE = ""
 
-type DBContext struct {
-	ctx    context.Context
+type DBContext interface {
+	translateID(id string, collection string) (string, error)
+	addNewIDMapping(collection string, docID, createdID string, docs []*firestore.DocumentSnapshot) (string, error)
+	removeIDMapping(collection string, userKnownId string) error
+	GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error)
+	GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error)
+	DeleteByID(id string, collection string) error
+	AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error)
+	AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error)
+	GetLastAddedId(collection string) (int64, error)
+	OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error
+	CloseDB() error
+}
+
+type RealDBContext struct {
+	Ctx    context.Context
 	Client *firestore.Client
 }
 
+type MockDBContext struct{}
+
 var DB DBContext
 
-func Init(testing bool) (*DBContext, *mockfs.MockServer, error) {
+func Init(testing bool) (DBContext, error) {
 	// Firebase initialisation
 	if !testing {
-
-		DB.ctx = context.Background()
+		realDB := RealDBContext{}
+		realDB.Ctx = context.Background()
 
 		sa := option.WithCredentialsFile("./service-account.json")
-		app, err := firebase.NewApp(DB.ctx, nil, sa)
+		app, err := firebase.NewApp(realDB.Ctx, nil, sa)
 		if err != nil {
 			log.Println(err)
-			return nil, nil, err
+			return nil, err
 		}
 
 		// Instantiate client
-		DB.Client, err = app.Firestore(DB.ctx)
+		realDB.Client, err = app.Firestore(realDB.Ctx)
 		// Check whether there is an error when connecting to Firestore
 		if err != nil {
 			log.Println(err)
-			return nil, nil, err
+			return nil, err
 		}
-		return &DB, nil, nil
-	}
+		DB = &realDB
 
-	mockclient, server, err := mockfs.New()
-	if err != nil {
-		log.Println(err)
+		return DB, nil
 	}
-	DB.Client = mockclient
-	DB.ctx = context.Background()
+	mockDB := MockDBContext{}
+	DB = &mockDB
 
-	return &DB, server, nil
+	return DB, nil
 }
 
-func translateID(id string, collection string) (string, error) {
+func (rc *RealDBContext) translateID(id string, collection string) (string, error) {
 	//TODO: translate id to correctly stored doc id
-	docs, err := GetAllInCollection(idMappingsCollection)
+	docs, err := rc.GetAllInCollection(idMappingsCollection)
 	if err != nil {
 		return "", err
 	}
@@ -84,14 +95,14 @@ func translateID(id string, collection string) (string, error) {
 	return "", errors.New("could not find document with id: " + id)
 }
 
-func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
-	storedID, err := translateID(id, collection)
+func (rc *RealDBContext) GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
+	storedID, err := rc.translateID(id, collection)
 	if err != nil {
 		return nil, err
 	}
 
-	res := DB.Client.Collection(collection).Doc(storedID)
-	doc, err := res.Get(DB.ctx)
+	res := rc.Client.Collection(collection).Doc(storedID)
+	doc, err := res.Get(rc.Ctx)
 	if err != nil {
 		return nil, err
 	} else if status.Code(err) == codes.NotFound {
@@ -101,8 +112,8 @@ func GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, erro
 	return doc, nil
 }
 
-func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
-	iter := DB.Client.Collection(collection).Documents(DB.ctx)
+func (rc *RealDBContext) GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
+	iter := rc.Client.Collection(collection).Documents(rc.Ctx)
 
 	docs, err := iter.GetAll()
 	if err != nil {
@@ -112,33 +123,33 @@ func GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error
 	return docs, nil
 }
 
-func DeleteByID(id string, collection string) error {
-	storedID, err := translateID(id, collection)
+func (rc *RealDBContext) DeleteByID(id string, collection string) error {
+	storedID, err := rc.translateID(id, collection)
 	if err != nil {
 		return err
 	}
 
-	_, err = DB.Client.Collection(collection).Doc(storedID).Delete(DB.ctx)
+	_, err = rc.Client.Collection(collection).Doc(storedID).Delete(rc.Ctx)
 	if err != nil {
 		return err
 	}
 
-	removeIDMapping(collection, id)
+	rc.removeIDMapping(collection, id)
 
 	return nil
 }
 
-func AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
-	docRef, _, err := DB.Client.Collection(collection).Add(DB.ctx, entry)
+func (rc *RealDBContext) AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
+	docRef, _, err := rc.Client.Collection(collection).Add(rc.Ctx, entry)
 	if err != nil {
 		return nil, err
 	}
-	docs, err := GetAllInCollection(idMappingsCollection)
+	docs, err := rc.GetAllInCollection(idMappingsCollection)
 	if err != nil {
 		return nil, err
 	}
 
-	_, err = addNewIDMapping(collection, docRef.ID, docID, docs)
+	_, err = rc.addNewIDMapping(collection, docRef.ID, docID, docs)
 	if err != nil {
 		return nil, err
 	}
@@ -146,19 +157,18 @@ func AddDocumentWithId(entry interface{}, collection string, docID string) (*fir
 	return docRef, nil
 }
 
-func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
-	id, _, err := DB.Client.Collection(collection).Add(DB.ctx, entry)
+func (rc *RealDBContext) AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
+	id, _, err := rc.Client.Collection(collection).Add(rc.Ctx, entry)
 	if err != nil {
 		return nil, err
 	}
 
-	// TODO: Return user known ID, and update the mappings document with correct ID
-	docs, err := GetAllInCollection(idMappingsCollection)
+	docs, err := rc.GetAllInCollection(idMappingsCollection)
 	if err != nil {
 		return nil, err
 	}
 
-	userKnownId, err := addNewIDMapping(collection, id.ID, NONE, docs)
+	userKnownId, err := rc.addNewIDMapping(collection, id.ID, NONE, docs)
 	if err != nil {
 		return nil, err
 	}
@@ -168,8 +178,8 @@ func AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, 
 	return id, nil
 }
 
-func GetLastAddedId(collection string) (int64, error) {
-	docs, err := GetAllInCollection(idMappingsCollection)
+func (rc *RealDBContext) GetLastAddedId(collection string) (int64, error) {
+	docs, err := rc.GetAllInCollection(idMappingsCollection)
 	if err != nil {
 		return -1, err
 	}
@@ -179,7 +189,7 @@ func GetLastAddedId(collection string) (int64, error) {
 	return lastId, nil
 }
 
-func addNewIDMapping(collection string, docID, createdID string, docs []*firestore.DocumentSnapshot) (string, error) {
+func (rc *RealDBContext) addNewIDMapping(collection string, docID, createdID string, docs []*firestore.DocumentSnapshot) (string, error) {
 	userKnownId := ""
 	var lastID int64
 
@@ -198,21 +208,21 @@ func addNewIDMapping(collection string, docID, createdID string, docs []*firesto
 	idMappings := docs[0].Data()
 	idMappings[collection].(map[string]interface{})[userKnownId] = docID //adds a new "userknownid" : "docID" pair to the document
 
-	OverWriteDocument(docs[0].Ref, idMappings) // writes the updated mappings to document
-	OverWriteDocument(docs[1].Ref, lastIds)    //writes the new latest id to the document
+	rc.OverWriteDocument(docs[0].Ref, idMappings) // writes the updated mappings to document
+	rc.OverWriteDocument(docs[1].Ref, lastIds)    //writes the new latest id to the document
 
 	return userKnownId, nil
 }
 
-func removeIDMapping(collection string, userKnownId string) error {
-	docs, err := GetAllInCollection(idMappingsCollection)
+func (rc *RealDBContext) removeIDMapping(collection string, userKnownId string) error {
+	docs, err := rc.GetAllInCollection(idMappingsCollection)
 	if err != nil {
 		return err
 	}
 	mp := docs[0].Data()
 
 	delete(mp[collection].(map[string]interface{}), userKnownId)
-	err = OverWriteDocument(docs[0].Ref, mp)
+	err = rc.OverWriteDocument(docs[0].Ref, mp)
 	if err != nil {
 		return err
 	}
@@ -220,21 +230,65 @@ func removeIDMapping(collection string, userKnownId string) error {
 	return nil
 }
 
-func OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
-	_, err := ref.Set(DB.ctx, entry)
+func (rc *RealDBContext) OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
+	_, err := ref.Set(rc.Ctx, entry)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func CloseDB() error {
-	err := DB.Client.Close()
+func (rc *RealDBContext) CloseDB() error {
+	err := rc.Client.Close()
 
 	if err != nil {
 		log.Println("Error closing connection to Firestore: ", err)
 		return err
 	}
 
+	return nil
+}
+
+func (mc *MockDBContext) translateID(id string, collection string) (string, error) {
+	return "", nil
+}
+
+func (mc *MockDBContext) addNewIDMapping(collection string, docID, createdID string, docs []*firestore.DocumentSnapshot) (string, error) {
+	return "", nil
+}
+
+func (mc *MockDBContext) removeIDMapping(collection string, userKnownId string) error {
+	return nil
+}
+
+func (mc *MockDBContext) GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
+	return nil, nil
+}
+
+func (mc *MockDBContext) GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
+	return []*firestore.DocumentSnapshot{},nil
+}
+
+func (mc *MockDBContext) DeleteByID(id string, collection string) error {
+	return nil
+} 
+
+func (mc *MockDBContext) AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
+	return nil, nil
+}
+
+func (mc *MockDBContext) AddDocument(entry interface{}, collection string) (*firestore.DocumentRef, error) {
+	return nil, nil
+}
+
+func (mc *MockDBContext) GetLastAddedId(collection string) (int64, error) {
+	return int64(1), nil
+} 
+
+func (mc *MockDBContext) OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
+	return nil
+}
+
+func (mc *MockDBContext) CloseDB() error {
 	return nil
 }
