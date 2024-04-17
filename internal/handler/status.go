@@ -12,14 +12,14 @@ import (
 
 var StartTime time.Time
 
-func (hc *HandlerContext) GetStatus(w http.ResponseWriter) {
+func (hc *HandlerContext) GetStatus(w http.ResponseWriter, r *http.Request) {
 	result := model.StatusResponse{}
 	setResult(&result, hc)
 	returnRequest(w, result)
 }
 
 func setResult(result *model.StatusResponse, hc *HandlerContext) {
-	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "/name/norge")
+	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "/all")
 	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
 	result.NotificationDB = hc.checkDatabaseStatus()
