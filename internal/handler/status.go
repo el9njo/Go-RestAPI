@@ -12,17 +12,17 @@ import (
 
 var StartTime time.Time
 
-func (hc *HandlerContext) GetStatus(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) GetStatus(w http.ResponseWriter) {
 	result := model.StatusResponse{}
 	setResult(&result, hc)
 	returnRequest(w, result)
 }
 
 func setResult(result *model.StatusResponse, hc *HandlerContext) {
-	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "name/norge")
+	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "/name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
-	//result.NotificationDB = getEndpointStatusCode()
+	result.NotificationDB = hc.checkDatabaseStatus()
 	result.Webhooks = hc.getWebhookCount()
 	result.Uptime = time.Since(StartTime).Round(time.Millisecond * 10).Seconds()
 	result.Version = VERSION
@@ -57,4 +57,12 @@ func (hc *HandlerContext) getWebhookCount() int {
 	}
 	length := int(len(webhooks))
 	return length
+}
+func (hc *HandlerContext) checkDatabaseStatus() int {
+	_, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+
+	return http.StatusOK
 }
