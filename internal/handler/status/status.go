@@ -21,7 +21,7 @@ func GetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func setResult(result *model.StatusResponse) {
-	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "name/norge")
+	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "/name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
 	result.NotificationDB = checkDatabaseStatus()
