@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const idMappingsCollection = "database_id_mappings"
+var idMappingsCollection = "database_id_mappings"
 const NONE = ""
 
 type DBContext interface {
@@ -51,7 +51,6 @@ var DB DBContext
 
 func Init(testing bool) (DBContext, error) {
 	// Firebase initialisation
-	if !testing {
 		realDB := RealDBContext{}
 		realDB.Ctx = context.Background()
 
@@ -70,9 +69,9 @@ func Init(testing bool) (DBContext, error) {
 		}
 		DB = &realDB
 
-		return DB, nil
-	}
-	DB = &MockDBContext{}
+		if testing{
+			idMappingsCollection = "test_database_id_mappings"
+		}
 
 	return DB, nil
 }
@@ -191,7 +190,6 @@ func (rc *RealDBContext) GetLastAddedId(collection string) (int64, error) {
 	if err != nil {
 		return -1, err
 	}
-	log.Println(collection, docs[1].Data())
 	lastId := docs[1].Data()[collection].(int64)
 
 	return lastId, nil

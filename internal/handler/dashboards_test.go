@@ -58,13 +58,17 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	creds, err := db.Init(false)
+	creds, err := db.Init(true)
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)
 		return
 	}
 
-	hc = NewHandlerContext(creds, false)
+	hc = NewHandlerContext(creds, true)
+
+	model.REGCOLLECTION = "testregistrations"
+	model.NOTIFICATIONCOLLECTION = "testwebhooks"
+
 	m.Run()
 }
 

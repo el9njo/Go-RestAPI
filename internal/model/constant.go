@@ -1,4 +1,4 @@
 package model
-
-const REGCOLLECTION = "registrations"
-const NOTIFICATIONCOLLECTION = "webhooks"
+//used as constants but are changed during testing
+var REGCOLLECTION = "registrations"
+var NOTIFICATIONCOLLECTION = "webhooks"

@@ -83,7 +83,7 @@ func (hc *HandlerContext) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	id++
 	config.Id = id
-	_, err = hc.DB.AddDocument(config, model.REGCOLLECTION)
+	_, err = hc.DB.AddDocument(config, "testregistrations")
 	if err != nil {
 		log.Println(err)
 		return
@@ -209,10 +209,7 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 
 func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !hc.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
+
 	isoCode := hc.getIsoCodeFromDoc(id)
 	hc.TriggerRelevantWebhooks(isoCode, "DELETE")
 
