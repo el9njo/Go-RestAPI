@@ -63,8 +63,7 @@ func Init(testing bool) (DBContext, error) {
 
 		return DB, nil
 	}
-	mockDB := MockDBContext{}
-	DB = &mockDB
+	DB = &MockDBContext{}
 
 	return DB, nil
 }

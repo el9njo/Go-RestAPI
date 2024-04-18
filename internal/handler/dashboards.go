@@ -55,7 +55,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 
 	feats := mp["Feature"].(map[string]interface{})
 	config.Feature.Temperature = feats["Temperature"].(bool)
-	config.Feature.Precipitation = feats["Precipiation"].(bool)
+	config.Feature.Precipitation = feats["Precipitation"].(bool)
 	config.Feature.Capital = feats["Capital"].(bool)
 	config.Feature.Coordinates = feats["Coordinates"].(bool)
 	config.Feature.Population = feats["Population"].(bool)
