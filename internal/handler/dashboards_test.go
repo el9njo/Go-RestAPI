@@ -29,27 +29,6 @@ var hc *HandlerContext
 
 func TestMain(m *testing.M) {
 	CountriesMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		/*
-			example response from the api:
-			{
-			    "name": {
-			        "common": "Sweden",
-			        "official": "Kingdom of Sweden",
-			        "nativeName": {
-			            "swe": {
-			                "official": "Konungariket Sverige",
-			                "common": "Sverige"
-			            }
-			        }
-			    },
-			    "cca2": "SE",
-			    "capital": [
-			        "Stockholm"
-			    ],
-			    "area": 450295.0,
-			    "population": 10353442
-			}
-		*/
 		jsonData := `{"name":{"common":"Sweden","official":"Kingdom of Sweden","nativeName":{"swe":{"official":"Konungariket Sverige","common":"Sverige"}}},"cca2":"SE","currencies":{"SEK":{"name":"Swedish krona","symbol":"kr"}},"capital":["Stockholm"],"latlng":[62.0,15.0],"area":450295.0,"population":10353442}`
 		fmt.Fprint(w, jsonData)
 	}))
@@ -57,25 +36,6 @@ func TestMain(m *testing.M) {
 	COUNTRIESAPI = CountriesMock.URL
 
 	CurrencyMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		/*
-			example response from the api:
-			{
-				"result": "success",
-				"provider": "https://www.exchangerate-api.com",
-				"documentation": "https://www.exchangerate-api.com/docs/free",
-				"terms_of_use": "https://www.exchangerate-api.com/terms",
-				"time_last_update_unix": 1711324951,
-				"time_last_update_utc": "Mon, 25 Mar 2024 00:02:31 +0000",
-				"time_next_update_unix": 1711412701,
-				"time_next_update_utc": "Tue, 26 Mar 2024 00:25:01 +0000",
-				"time_eol_unix": 0,
-				"base_code": "SEK",
-				"rates": {
-					 "EUR": 0.086773,
-					 "NOK": 1.008432,
-					 "USD": 0.094128
-				}
-		*/
 		jsonData := `{"result": "success","rates": {"EUR": 0.086773,"NOK": 1.008432,"USD": 0.094128}}`
 		fmt.Fprint(w, jsonData)
 
@@ -84,29 +44,6 @@ func TestMain(m *testing.M) {
 	CURRENCYAPI = CurrencyMock.URL
 
 	WeatherMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		/*
-			example response from the api:
-			{
-			    "latitude": 62.003765,
-			    "longitude": 11.004456,
-			    "generationtime_ms": 0.030040740966796875,
-			    "utc_offset_seconds": 0,
-			    "timezone": "GMT",
-			    "timezone_abbreviation": "GMT",
-			    "elevation": 898.0,
-			    "current_units": {
-			        "time": "iso8601",
-			        "interval": "seconds",
-			        "temperature_2m": "°C",
-			        "precipitation": "mm"
-			    },
-			    "current": {
-			        "time": "2024-04-05T13:15",
-			        "interval": 900,
-			        "temperature_2m": -3.8,
-			        "precipitation": 0.00
-			}
-		}*/
 		jsonData := `{"latitude":62.003765,"longitude":11.004456,"generationtime_ms":0.030040740966796875,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":898.0,"current_units":{"time":"iso8601","interval":"seconds","temperature_2m":"°C","precipitation":"mm"},"current":{"time":"2024-04-05T13:15","interval":900,"temperature_2m":-3.8,"precipitation":0.00}}`
 		fmt.Fprint(w, jsonData)
 	}))
@@ -156,6 +93,12 @@ func TestDefaultDashboardHandler(t *testing.T) {
 		statusCode: http.StatusOK,
 	}
 
+	test2 := Test{
+		name: "handler-test-wrong-method",
+		response: &model.Dashboard{},
+		statusCode: http.StatusNotImplemented,
+	}
+
 	t.Run(test.name, func(t *testing.T) {
 		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
 		ww := httptest.NewRecorder()
@@ -166,9 +109,8 @@ func TestDefaultDashboardHandler(t *testing.T) {
 		}
 
 		hc.DefaultDashboardHandler(ww, req)
-		fmt.Println(ww.Body.String())
-
 		dash := model.Dashboard{}
+
 		decoder := json.NewDecoder(ww.Body)
 		if err := decoder.Decode(&dash); err != nil {
 			t.Error("error decoding response")
@@ -177,6 +119,17 @@ func TestDefaultDashboardHandler(t *testing.T) {
 			if dash.LastRetrieval != test.response.LastRetrieval {
 				t.Log("Not a fail because lastRetrieval")
 			}
+		}
+	})
+
+	t.Run(test2.name, func(t *testing.T) {
+		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
+		ww := httptest.NewRecorder()	
+		req, _ := http.NewRequest(http.MethodPost, endpoint.URL, nil)
+
+		hc.DefaultDashboardHandler(ww, req)
+		if ww.Result().StatusCode != test2.statusCode {
+			t.Errorf("Expected status code: %v, but got: %v", test2.statusCode, ww.Result().StatusCode)
 		}
 	})
 }

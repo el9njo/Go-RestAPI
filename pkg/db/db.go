@@ -289,7 +289,6 @@ func (mc *MockDBContext) GetDocByID(id string, collection string) (*firestore.Do
 		}
 
 		d.DataTo(mp)
-		log.Println("HEI PÅ DEG")
 	}
 	return d, nil
 }
