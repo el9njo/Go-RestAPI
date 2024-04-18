@@ -25,10 +25,10 @@ type Feature struct {
 }
 
 type StatusResponse struct {
-	CountriesAPI   int     `json:"countriesapi"`
-	MeteoAPI       int     `json:"meteoapi"`
-	CurrencyAPI    int     `json:"currencyapi"`
-	NotificationDB int     `json:"notificationdb"`
+	CountriesAPI   int     `json:"countries_api"`
+	MeteoAPI       int     `json:"meteo_api"`
+	CurrencyAPI    int     `json:"currency_api"`
+	NotificationDB int     `json:"notification_db"`
 	Webhooks       int     `json:"webhooks"`
 	Version        string  `json:"version"`
 	Uptime         float64 `json:"uptime"`

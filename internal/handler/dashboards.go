@@ -45,6 +45,7 @@ func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
 
+	hc.TriggerRelevantWebhooks(config.IsoCode, INVOKEDASHBOARD)
 }
 
 func BuildConfig(mp map[string]interface{}) model.Configuration {
