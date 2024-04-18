@@ -3,10 +3,12 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/db"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"testing"
 	"time"
@@ -113,14 +115,70 @@ func TestMain(m *testing.M) {
 
 	servers = append(servers, CountriesMock, CurrencyMock, WeatherMock)
 
-	// Populate a mock document "b" in collection "C"
-	dbCTX, err := db.Init(true)
+	err := os.Chdir("../../")
 	if err != nil {
-		log.Fatal("Could not create mock services... try again")
+		log.Println("Could not change directories")
+		os.Exit(1)
+	}
+
+	creds, err := db.Init(false)
+	if err != nil {
+		log.Println("Error initializing database connection: ", err)
 		return
 	}
-	hc = NewHandlerContext(dbCTX, true)
+
+	hc = NewHandlerContext(creds, false)
 	m.Run()
+}
+
+func TestDefaultDashboardHandler(t *testing.T) {
+	test := Test{
+		name: "handler-test",
+		response: &model.Dashboard{
+			Country: "Sweden",
+			IsoCode: "SE",
+			Feats: model.Feats{
+				Temperature: -3.8,
+				Capital:     "Stockholm",
+				Coordinates: map[string]float64{
+					"lat": 62,
+					"lon": 15,
+				},
+				Population: 10353442,
+				Area:       450295,
+				TargetCurrencies: map[string]float64{
+					"EUR": 0.086773,
+					"NOK": 1.008432,
+					"USD": 0.094128,
+				},
+			},
+		},
+		statusCode: http.StatusOK,
+	}
+
+	t.Run(test.name, func(t *testing.T) {
+		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
+		ww := httptest.NewRecorder()
+		endpoint.URL += "/dashboard/v1/dashboards/35"
+		req, err := http.NewRequest(http.MethodGet, endpoint.URL, nil)
+		if err != nil {
+			t.Error(err)
+		}
+
+		hc.DefaultDashboardHandler(ww, req)
+		fmt.Println(ww.Body.String())
+
+		dash := model.Dashboard{}
+		decoder := json.NewDecoder(ww.Body)
+		if err := decoder.Decode(&dash); err != nil {
+			t.Error("error decoding response")
+		}
+		if !reflect.DeepEqual(dash, test.response) {
+			if dash.LastRetrieval != test.response.LastRetrieval {
+				t.Log("Not a fail because lastRetrieval")
+			}
+		}
+	})
 }
 
 func TestBuildConfig(t *testing.T) {
@@ -131,7 +189,7 @@ func TestBuildConfig(t *testing.T) {
 		"LastChange": time.Now(),
 		"Feature": map[string]interface{}{
 			"Temperature":      true,
-			"Precipiation":     false,
+			"Precipitation":    false,
 			"Capital":          true,
 			"Coordinates":      false,
 			"Population":       true,
@@ -198,7 +256,7 @@ func TestBuildDashboard(t *testing.T) {
 			"LastChange": time.Date(2024, time.April, 5, 15, 15, 29, 764086, time.Local),
 			"Feature": map[string]interface{}{
 				"Temperature":      true,
-				"Precipiation":     false,
+				"Precipitation":    false,
 				"Capital":          true,
 				"Coordinates":      true,
 				"Population":       true,

@@ -3,6 +3,7 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -20,6 +21,7 @@ func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http
 
 func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	fmt.Println("req url: ", r.URL.Path)
 	if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return

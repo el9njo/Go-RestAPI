@@ -13,7 +13,7 @@ func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *h
 
 	switch r.Method {
 	case http.MethodGet:
-		hc.handleDashboardGet(w, r)
+		hc.handleRegistrationsGet(w, r)
 	case http.MethodPost:
 		hc.handlePost(w, r)
 	case http.MethodPut:
@@ -31,7 +31,7 @@ func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *h
 	}
 }
 
-func (hc *HandlerContext) handleDashboardGet(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleRegistrationsGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 	if id != "" {

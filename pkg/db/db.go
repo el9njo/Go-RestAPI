@@ -1,10 +1,12 @@
 package db
 
 import (
+	"assignment-2/internal/model"
 	"context"
 	"errors"
 	"log"
 	"strconv"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	firebase "firebase.google.com/go"
@@ -35,7 +37,15 @@ type RealDBContext struct {
 	Client *firestore.Client
 }
 
-type MockDBContext struct{}
+type MockDBContext struct {
+	Client FirestoreClient
+}
+
+type FirestoreClient struct {
+	MockDoc     *firestore.DocumentRef
+	MockDocSnap *firestore.DocumentSnapshot
+	MockData    *model.Configuration
+}
 
 var DB DBContext
 
@@ -51,7 +61,6 @@ func Init(testing bool) (DBContext, error) {
 			log.Println(err)
 			return nil, err
 		}
-
 		// Instantiate client
 		realDB.Client, err = app.Firestore(realDB.Ctx)
 		// Check whether there is an error when connecting to Firestore
@@ -261,16 +270,37 @@ func (mc *MockDBContext) removeIDMapping(collection string, userKnownId string) 
 }
 
 func (mc *MockDBContext) GetDocByID(id string, collection string) (*firestore.DocumentSnapshot, error) {
-	return nil, nil
+	d := &firestore.DocumentSnapshot{}
+	if collection == model.REGCOLLECTION {
+		mp := model.Configuration{
+			Id:         int64(2),
+			Country:    "Sweden",
+			IsoCode:    "SE",
+			LastChange: time.Now(),
+			Feature: model.Feature{
+				Temperature:      true,
+				Precipitation:    false,
+				Capital:          true,
+				Coordinates:      false,
+				Population:       true,
+				Area:             false,
+				TargetCurrencies: []string{"USD", "EUR"},
+			},
+		}
+
+		d.DataTo(mp)
+		log.Println("HEI PÅ DEG")
+	}
+	return d, nil
 }
 
 func (mc *MockDBContext) GetAllInCollection(collection string) ([]*firestore.DocumentSnapshot, error) {
-	return []*firestore.DocumentSnapshot{},nil
+	return []*firestore.DocumentSnapshot{}, nil
 }
 
 func (mc *MockDBContext) DeleteByID(id string, collection string) error {
 	return nil
-} 
+}
 
 func (mc *MockDBContext) AddDocumentWithId(entry interface{}, collection string, docID string) (*firestore.DocumentRef, error) {
 	return nil, nil
@@ -282,7 +312,7 @@ func (mc *MockDBContext) AddDocument(entry interface{}, collection string) (*fir
 
 func (mc *MockDBContext) GetLastAddedId(collection string) (int64, error) {
 	return int64(1), nil
-} 
+}
 
 func (mc *MockDBContext) OverWriteDocument(ref *firestore.DocumentRef, entry interface{}) error {
 	return nil
