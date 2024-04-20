@@ -46,10 +46,18 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		output := getWithId(id)
+		output, err := getWithId(id)
+		if err != nil {
+			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		output := getWithoutId()
+		output, err := getWithoutId()
+		if err != nil {
+			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
 		customjson.Encode[[]model.WebhookRegistration](w, &output)
 	}
 }
@@ -118,23 +126,21 @@ func TriggerRelevantWebhooks(country string, event string) {
 	}
 }
 
-func getWithId(id string) model.WebhookRegistration {
+func getWithId(id string) (model.WebhookRegistration, error) {
 	webhook, err := db.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		return model.WebhookRegistration{}, err
 	}
 	values := webhook.Data()
 
 	output := buildWebhook(values)
-	return output
+	return output, nil
 }
 
-func getWithoutId() []model.WebhookRegistration {
+func getWithoutId() ([]model.WebhookRegistration, error) {
 	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		return nil, err
 	}
 	outputs := make([]model.WebhookRegistration, 0)
 	for _, webhook := range webhooks {
@@ -143,7 +149,7 @@ func getWithoutId() []model.WebhookRegistration {
 		output := buildWebhook(values)
 		outputs = append(outputs, output)
 	}
-	return outputs
+	return outputs, nil
 }
 
 func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
