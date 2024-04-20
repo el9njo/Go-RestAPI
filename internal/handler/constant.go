@@ -17,5 +17,5 @@ var WEATHERAPI = "https://api.open-meteo.com/v1/forecast"
 
 const REGISTERCONFIG = "REGISTER"
 const CHANGECONFIG = "CHANGE"
-const DELETETCONFIG = "DELETE"
+const DELETECONFIG = "DELETE"
 const INVOKEDASHBOARD = "INVOKE"

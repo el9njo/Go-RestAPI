@@ -205,7 +205,7 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	isoCode := hc.getIsoCodeFromDoc(id)
-	hc.TriggerRelevantWebhooks(isoCode, DELETETCONFIG)
+	hc.TriggerRelevantWebhooks(isoCode, DELETECONFIG)
 
 	err := hc.DB.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
