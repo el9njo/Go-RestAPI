@@ -2,36 +2,9 @@ package handler
 
 import (
 	"assignment-2/internal/model"
-	"assignment-2/pkg/db"
-	"github.com/weathersource/go-mockfs"
-	"log"
-	"net/http/httptest"
 	"reflect"
 	"testing"
 )
-
-type Test struct {
-	name       string
-	response   *model.WebhookRegistration
-	statusCode int
-}
-
-var servers []*httptest.Server
-
-var hc *HandlerContext
-var firestoreMock *mockfs.MockServer
-
-func TestMain(m *testing.M) {
-	// Populate a mock document "b" in collection "C"
-	dbCTX, fsServer, err := db.Init(true)
-	firestoreMock = fsServer
-	if err != nil {
-		log.Fatal("Could not create mock services... try again")
-		return
-	}
-	hc = NewHandlerContext(dbCTX, true)
-	m.Run()
-}
 
 func TestBuildWebhookRegistration(t *testing.T) {
 	webhookBody := map[string]interface{}{
