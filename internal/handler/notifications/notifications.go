@@ -8,10 +8,20 @@ import (
 	"assignment-2/pkg/db"
 	"encoding/json"
 	"log"
+	"math/rand"
 	"net/http"
-	"strconv"
 	"time"
 )
+
+// Function written by Torgrim Thorsen
+// initialize the package
+func init() {
+	// Seed rand with time, making it nondeterministic
+	rand.New(rand.NewSource(time.Now().UnixNano()))
+}
+
+// Runes list of characters to use for ID
+var Runes = []rune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
 
 func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -56,16 +66,9 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := db.GetLastAddedId(model.NOTIFICATIONCOLLECTION)
-	if err != nil {
-		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	webhook.Id = GenerateUID(15)
 
-	id++
-	webhook.Id = id
-
-	_, err = db.AddDocument(webhook, model.NOTIFICATIONCOLLECTION)
+	_, err = db.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, webhook.Id)
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -73,7 +76,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	outputId := struct {
 		Id string `json:"id"`
 	}{
-		Id: strconv.Itoa(int(webhook.Id)),
+		Id: webhook.Id,
 	}
 
 	w.Header().Set("content-Type", "application/json")
@@ -145,7 +148,7 @@ func getWithoutId() []model.WebhookRegistration {
 
 func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 	output := model.WebhookRegistration{
-		Id:      values["Id"].(int64),
+		Id:      values["Id"].(string),
 		Url:     values["Url"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
@@ -155,7 +158,7 @@ func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 
 func buildTriggerOutput(values map[string]interface{}) []byte {
 	trigger := model.WebhookTrigger{
-		Id:      values["Id"].(int64),
+		Id:      values["Id"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
 		Time:    time.Now().String(),
@@ -177,4 +180,18 @@ func checkEvent(event string) bool {
 	default:
 		return false
 	}
+}
+
+// Function written by Torgrim Thorsen:
+
+// GenerateUID returns a Unique Identifier that is 'n' long
+func GenerateUID(n int) string {
+	// Make a slice that is 'n' long
+	b := make([]rune, n)
+	//loop through the slice and insert a random character at each index
+	for i := range b {
+		b[i] = Runes[rand.Intn(len(Runes))]
+	}
+	// concatenate the slice to string
+	return string(b)
 }
