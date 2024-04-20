@@ -190,7 +190,7 @@ func checkEvent(event string) bool {
 		return true
 	case CHANGECONFIG:
 		return true
-	case DELETETCONFIG:
+	case DELETECONFIG:
 		return true
 	case INVOKEDASHBOARD:
 		return true
