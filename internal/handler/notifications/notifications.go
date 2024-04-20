@@ -120,8 +120,16 @@ func TriggerRelevantWebhooks(country string, event string) {
 		values := webhook.Data()
 
 		if country == values["Country"].(string) && event == values["Event"].(string) {
-			content := buildTriggerOutput(values)
-			customhttp.Post(values["Url"].(string), content)
+			content, er := buildTriggerOutput(values)
+			if er != nil {
+				log.Println(er)
+				return
+			}
+			_, er = customhttp.Post(values["Url"].(string), content)
+			if er != nil {
+				log.Println(er)
+				return
+			}
 		}
 	}
 }
@@ -162,15 +170,18 @@ func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 	return output
 }
 
-func buildTriggerOutput(values map[string]interface{}) []byte {
+func buildTriggerOutput(values map[string]interface{}) ([]byte, error) {
 	trigger := model.WebhookTrigger{
 		Id:      values["Id"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
 		Time:    time.Now().String(),
 	}
-	content, _ := json.Marshal(trigger)
-	return content
+	content, err := json.Marshal(trigger)
+	if err != nil {
+		return nil, err
+	}
+	return content, nil
 }
 
 func checkEvent(event string) bool {
