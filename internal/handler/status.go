@@ -1,7 +1,6 @@
-package status
+package handler
 
 import (
-	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -21,13 +20,13 @@ func GetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func setResult(result *model.StatusResponse) {
-	result.CountriesAPI = getEndpointStatusCode(handler.COUNTRIESAPI + "name/norge")
-	result.CurrencyAPI = getEndpointStatusCode(handler.CURRENCYAPI + "nok")
-	result.MeteoAPI = getEndpointStatusCode(handler.WEATHERAPI)
+	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "name/norge")
+	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
+	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
 	result.NotificationDB = checkDatabaseStatus()
 	result.Webhooks = getWebhookCount()
 	result.Uptime = time.Since(StartTime).Round(time.Millisecond * 10).Seconds()
-	result.Version = handler.VERSION
+	result.Version = VERSION
 }
 
 func getEndpointStatusCode(url string) int {

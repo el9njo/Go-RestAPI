@@ -1,7 +1,6 @@
-package notifications
+package handler
 
 import (
-	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/db"
 	"github.com/weathersource/go-mockfs"

@@ -1,8 +1,6 @@
-package registrations
+package handler
 
 import (
-	"assignment-2/internal/handler"
-	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
 	"assignment-2/pkg/db"
@@ -45,7 +43,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		}
 
 		m := doc.Data()
-		config := handler.BuildConfig(m)
+		config := BuildConfig(m)
 		customjson.Encode(w, &config)
 		return
 	}
@@ -57,7 +55,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	configs := make([]model.Configuration, 0)
 	for _, doc := range docs {
-		config := handler.BuildConfig(doc.Data())
+		config := BuildConfig(doc.Data())
 		configs = append(configs, config)
 	}
 	customjson.Encode[[]model.Configuration](w, &configs)
@@ -71,7 +69,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 	}
 	config.LastChange = time.Now()
-	notifications.TriggerRelevantWebhooks(config.IsoCode, handler.REGISTERCONFIG)
+	TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG)
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
@@ -91,8 +89,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		return
 	}
-
-	notifications.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+	TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	tmp := struct {
@@ -130,7 +127,7 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	notifications.TriggerRelevantWebhooks(m["IsoCode"].(string), handler.CHANGECONFIG)
+	TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG)
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
@@ -163,7 +160,7 @@ func handlePatch(w http.ResponseWriter, r *http.Request) {
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	isoCode := getIsoCodeFromDoc(id)
-	notifications.TriggerRelevantWebhooks(isoCode, handler.DELETETCONFIG)
+	TriggerRelevantWebhooks(isoCode, DELETETCONFIG)
 
 	err := db.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {

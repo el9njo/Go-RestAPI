@@ -2,9 +2,6 @@ package main
 
 import (
 	"assignment-2/internal/handler"
-	"assignment-2/internal/handler/notifications"
-	"assignment-2/internal/handler/registrations"
-	"assignment-2/internal/handler/status"
 	"assignment-2/pkg/db"
 	"log"
 	"net/http"
@@ -27,15 +24,15 @@ func main() {
 		log.Println("environment $PORT not set, switching to default")
 	}
 
-	status.StartTime = time.Now()
+	handler.StartTime = time.Now()
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc(handler.REGPATH, registrations.DefaultRegistrationHandler)
-	mux.HandleFunc(handler.REGPATH+"{id}", registrations.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.REGPATH, handler.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.REGPATH+"{id}", handler.DefaultRegistrationHandler)
 	mux.HandleFunc(handler.DASHPATH+"{id}", hc.HandleDashboardGet)
-	mux.HandleFunc(handler.NOTIFPATH, notifications.DefaultNotificationHandler)
-	mux.HandleFunc(handler.STATUSPATH, status.GetStatus)
+	mux.HandleFunc(handler.NOTIFPATH, handler.DefaultNotificationHandler)
+	mux.HandleFunc(handler.STATUSPATH, handler.GetStatus)
 
 	log.Println("Listening on port: " + handler.DEFAULTPORT)
 	err = http.ListenAndServe(":"+port, mux)

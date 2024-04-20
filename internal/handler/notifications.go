@@ -1,7 +1,6 @@
-package notifications
+package handler
 
 import (
-	"assignment-2/internal/handler"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
@@ -27,11 +26,11 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		handleGet(w, r)
+		handleNotificationsGet(w, r)
 	case http.MethodPost:
-		handlePost(w, r)
+		handleNotificationsPost(w, r)
 	case http.MethodDelete:
-		handleDelete(w, r)
+		handleNotificationsDelete(w, r)
 	default:
 		{
 			output := "Method not allowed, use one of the following methods:\n"
@@ -41,19 +40,19 @@ func DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handleGet(w http.ResponseWriter, r *http.Request) {
+func handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		output, err := getWithId(id)
+		output, err := getNotificationsWithId(id)
 		if err != nil {
 			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		output, err := getWithoutId()
+		output, err := getNotificationsWithoutId()
 		if err != nil {
 			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 			return
@@ -62,7 +61,7 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handlePost(w http.ResponseWriter, r *http.Request) {
+func handleNotificationsPost(w http.ResponseWriter, r *http.Request) {
 	webhook := model.WebhookRegistration{}
 	err := customjson.Decode(r.Body, &webhook)
 	if err != nil {
@@ -94,7 +93,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}](w, &outputId)
 }
 
-func handleDelete(w http.ResponseWriter, r *http.Request) {
+func handleNotificationsDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	if id != "" {
@@ -134,7 +133,7 @@ func TriggerRelevantWebhooks(country string, event string) {
 	}
 }
 
-func getWithId(id string) (model.WebhookRegistration, error) {
+func getNotificationsWithId(id string) (model.WebhookRegistration, error) {
 	webhook, err := db.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		return model.WebhookRegistration{}, err
@@ -145,7 +144,7 @@ func getWithId(id string) (model.WebhookRegistration, error) {
 	return output, nil
 }
 
-func getWithoutId() ([]model.WebhookRegistration, error) {
+func getNotificationsWithoutId() ([]model.WebhookRegistration, error) {
 	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		return nil, err
@@ -186,13 +185,13 @@ func buildTriggerOutput(values map[string]interface{}) ([]byte, error) {
 
 func checkEvent(event string) bool {
 	switch event {
-	case handler.REGISTERCONFIG:
+	case REGISTERCONFIG:
 		return true
-	case handler.CHANGECONFIG:
+	case CHANGECONFIG:
 		return true
-	case handler.DELETETCONFIG:
+	case DELETETCONFIG:
 		return true
-	case handler.INVOKEDASHBOARD:
+	case INVOKEDASHBOARD:
 		return true
 	default:
 		return false
