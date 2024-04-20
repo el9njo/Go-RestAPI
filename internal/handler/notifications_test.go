@@ -18,7 +18,7 @@ type Test struct {
 
 var servers []*httptest.Server
 
-var hc *handler.HandlerContext
+var hc *HandlerContext
 var firestoreMock *mockfs.MockServer
 
 func TestMain(m *testing.M) {
@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 		log.Fatal("Could not create mock services... try again")
 		return
 	}
-	hc = handler.NewHandlerContext(dbCTX, true)
+	hc = NewHandlerContext(dbCTX, true)
 	m.Run()
 }
 
@@ -38,14 +38,14 @@ func TestBuildWebhookRegistration(t *testing.T) {
 		"Id":      "bwurOwp85b06ljx",
 		"Url":     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
 		"Country": "NO",
-		"EVENT":   handler.INVOKEDASHBOARD,
+		"EVENT":   INVOKEDASHBOARD,
 	}
 
 	expectedWebhook := model.WebhookRegistration{
 		Id:      "bwurOwp85b06ljx",
 		Url:     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
 		Country: "NO",
-		Event:   handler.INVOKEDASHBOARD,
+		Event:   INVOKEDASHBOARD,
 	}
 
 	webhook := buildWebhook(webhookBody)
