@@ -5,7 +5,6 @@ go 1.22.2
 require (
 	cloud.google.com/go/firestore v1.15.0
 	firebase.google.com/go v3.13.0+incompatible
-	github.com/weathersource/go-mockfs v1.0.2
 	google.golang.org/api v0.167.0
 	google.golang.org/grpc v1.62.0
 )
@@ -26,8 +25,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.2 // indirect
 	github.com/googleapis/gax-go/v2 v2.12.2 // indirect
-	github.com/weathersource/go-errors v1.0.2 // indirect
-	github.com/weathersource/go-gsrv v1.0.2 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.48.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.48.0 // indirect

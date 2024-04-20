@@ -3,7 +3,6 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
 	"fmt"
 	"io"
 	"log"
@@ -13,18 +12,18 @@ import (
 
 var StartTime time.Time
 
-func GetStatus(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) GetStatus(w http.ResponseWriter, r *http.Request) {
 	result := model.StatusResponse{}
-	setResult(&result)
+	setResult(&result, hc)
 	returnRequest(w, result)
 }
 
-func setResult(result *model.StatusResponse) {
+func setResult(result *model.StatusResponse, hc *HandlerContext) {
 	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "name/norge")
 	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
-	result.NotificationDB = checkDatabaseStatus()
-	result.Webhooks = getWebhookCount()
+	//result.NotificationDB = getEndpointStatusCode()
+	result.Webhooks = hc.getWebhookCount()
 	result.Uptime = time.Since(StartTime).Round(time.Millisecond * 10).Seconds()
 	result.Version = VERSION
 }
@@ -50,20 +49,12 @@ func returnRequest(w http.ResponseWriter, resultingStruct model.StatusResponse) 
 	customjson.Encode[model.StatusResponse](w, &resultingStruct)
 }
 
-func getWebhookCount() int {
-	webhooks, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
+func (hc *HandlerContext) getWebhookCount() int {
+	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		fmt.Println("Error fetching number of webhooks", err)
 		return 0
 	}
 	length := int(len(webhooks))
 	return length
-}
-func checkDatabaseStatus() int {
-	_, err := db.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
-	if err != nil {
-		return http.StatusInternalServerError
-	}
-
-	return http.StatusOK
 }

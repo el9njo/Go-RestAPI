@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	creds, _, err := db.Init(false)
+	creds, err := db.Init(false)
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)
 		return
@@ -28,11 +28,11 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc(handler.REGPATH, handler.DefaultRegistrationHandler)
-	mux.HandleFunc(handler.REGPATH+"{id}", handler.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.REGPATH, hc.DefaultRegistrationHandler)
+	mux.HandleFunc(handler.REGPATH+"{id}", hc.DefaultRegistrationHandler)
 	mux.HandleFunc(handler.DASHPATH+"{id}", hc.HandleDashboardGet)
-	mux.HandleFunc(handler.NOTIFPATH, handler.DefaultNotificationHandler)
-	mux.HandleFunc(handler.STATUSPATH, handler.GetStatus)
+	mux.HandleFunc(handler.NOTIFPATH, hc.DefaultNotificationHandler)
+	mux.HandleFunc(handler.STATUSPATH, hc.GetStatus)
 
 	log.Println("Listening on port: " + handler.DEFAULTPORT)
 	err = http.ListenAndServe(":"+port, mux)

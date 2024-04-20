@@ -3,25 +3,27 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
+<<<<<<< internal/handler/registrations.go
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
-func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		handleGet(w, r)
+		hc.handleRegistrationsGet(w, r)
 	case http.MethodPost:
-		handlePost(w, r)
+		hc.handlePost(w, r)
 	case http.MethodPut:
-		handlePut(w, r)
+		hc.handlePut(w, r)
 	case http.MethodPatch:
-		handlePatch(w, r)
+		hc.handlePatch(w, r)
 	case http.MethodDelete:
-		handleDelete(w, r)
+		hc.handleDelete(w, r)
+>>>>>>> internal/handler/registrations.go
 	default:
 		{
 			output := "Method not allowed, use one of the following methods:\n"
@@ -31,11 +33,13 @@ func DefaultRegistrationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handleGet(w http.ResponseWriter, r *http.Request) {
+<<<<<<< internal/handler/registrations.go
+func (hc *HandlerContext) handleRegistrationsGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
-		doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+		doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 		if err != nil {
 			log.Println(err)
 			//TODO: handle error
@@ -47,7 +51,9 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 		customjson.Encode(w, &config)
 		return
 	}
-	docs, err := db.GetAllInCollection(model.REGCOLLECTION)
+<<<<<<< internal/handler/registrations.go
+	docs, err := hc.DB.GetAllInCollection(model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -61,7 +67,9 @@ func handleGet(w http.ResponseWriter, r *http.Request) {
 	customjson.Encode[[]model.Configuration](w, &configs)
 }
 
-func handlePost(w http.ResponseWriter, r *http.Request) {
+<<<<<<< internal/handler/registrations.go
+func (hc *HandlerContext) handlePost(w http.ResponseWriter, r *http.Request) {
+>>>>>>> internal/handler/registrations.go
 	config := model.Configuration{}
 
 	err := customjson.Decode(r.Body, &config)
@@ -69,13 +77,16 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 	}
 	config.LastChange = time.Now()
-	TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG)
+<<<<<<< internal/handler/registrations.go
+>>>>>>> internal/handler/registrations.go
 	if !ValidateJSON(config) {
 		log.Println("could not validate json object")
 		return
 	}
 
-	id, err := db.GetLastAddedId(model.REGCOLLECTION)
+<<<<<<< internal/handler/registrations.go
+	id, err := hc.DB.GetLastAddedId(model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 
 	if err != nil {
 		log.Println(err)
@@ -84,12 +95,16 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 
 	id++
 	config.Id = id
-	_, err = db.AddDocument(config, model.REGCOLLECTION)
+<<<<<<< internal/handler/registrations.go
+	_, err = hc.DB.AddDocument(config, model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 	if err != nil {
 		log.Println(err)
 		return
 	}
-	TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+<<<<<<< internal/handler/registrations.go
+	hc.TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG)
+>>>>>>> internal/handler/registrations.go
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	tmp := struct {
@@ -105,20 +120,26 @@ func handlePost(w http.ResponseWriter, r *http.Request) {
 	}](w, &tmp)
 }
 
-func handlePut(w http.ResponseWriter, r *http.Request) {
+<<<<<<< internal/handler/registrations.go
+func (hc *HandlerContext) handlePut(w http.ResponseWriter, r *http.Request) {
+>>>>>>> internal/handler/registrations.go
 	id := r.PathValue("id")
 
 	if id == "" {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
 		return
 	}
+<<<<<<< internal/handler/registrations.go
+>>>>>>> internal/handler/registrations.go
 	newConfig := model.Configuration{}
 	err := customjson.Decode(r.Body, &newConfig)
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
 	}
-	doc, err := db.GetDocByID(id, model.REGCOLLECTION)
+<<<<<<< internal/handler/registrations.go
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -127,13 +148,17 @@ func handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG)
+<<<<<<< internal/handler/registrations.go
+	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG)
+>>>>>>> internal/handler/registrations.go
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
 	}
 
-	if err := db.OverWriteDocument(doc.Ref, newConfig); err != nil {
+<<<<<<< internal/handler/registrations.go
+	if err := hc.DB.OverWriteDocument(doc.Ref, newConfig); err != nil {
+>>>>>>> internal/handler/registrations.go
 		log.Println(err)
 		//TODO: handle error, doc does not exist
 		return
@@ -153,16 +178,68 @@ func ValidateJSON(obj model.Configuration) bool {
 	return true
 }
 
-func handlePatch(w http.ResponseWriter, r *http.Request) {
+<<<<<<< internal/handler/registrations.go
+func (hc *HandlerContext) handlePatch(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
 
+	if id == "" {
+		http.Error(w, "provide endpoint with id, when using: "+http.MethodPatch, http.StatusBadRequest)
+		return
+	}
+	changedConfig := make(map[string]interface{})
+	err := customjson.Decode(r.Body, &changedConfig)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error decoding body", http.StatusInternalServerError)
+	}
+
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error fetching old configuration", http.StatusInternalServerError)
+	}
+	mp := doc.Data()
+	changedConfig = mergeConfigurations(mp, changedConfig)
+
+	err = hc.DB.OverWriteDocument(doc.Ref, changedConfig)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "error while merging new config with old", http.StatusInternalServerError)
+	}
+	w.WriteHeader(http.StatusAccepted)
 }
 
-func handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	isoCode := getIsoCodeFromDoc(id)
-	TriggerRelevantWebhooks(isoCode, DELETETCONFIG)
+func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[string]interface{} {
+	result := oldConfig
+	for key := range oldConfig {
+		for k := range changedValues {
+			if strings.EqualFold(key, k) {
+				oldSubmap, oldOk := oldConfig[key].(map[string]interface{})
+				newSubmap, newOk := changedValues[k].(map[string]interface{})
+				if oldOk && newOk {
+					subMapMerge := mergeConfigurations(oldSubmap, newSubmap)
+					result[key] = subMapMerge
+				} else {
+					result[key] = changedValues[k]
+				}
+			}
+		}
+	}
 
-	err := db.DeleteByID(id, model.REGCOLLECTION)
+	return result
+}
+
+func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !hc.CheckId(id, model.REGCOLLECTION) {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
+		return
+	}
+	isoCode := hc.getIsoCodeFromDoc(id)
+	hc.TriggerRelevantWebhooks(isoCode, DELETETCONFIG)
+
+	err := hc.DB.DeleteByID(id, model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 	if err != nil {
 		log.Println(err)
 		//TODO: handle error
@@ -171,8 +248,10 @@ func handleDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func getIsoCodeFromDoc(id string) string {
-	config, _ := db.GetDocByID(id, model.REGCOLLECTION)
+<<<<<<< internal/handler/registrations.go
+func (hc *HandlerContext) getIsoCodeFromDoc(id string) string {
+	config, _ := hc.DB.GetDocByID(id, model.REGCOLLECTION)
+>>>>>>> internal/handler/registrations.go
 	val := config.Data()
 	return val["IsoCode"].(string)
 }

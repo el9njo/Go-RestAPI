@@ -1,10 +1,9 @@
 package handler
 
 import (
-	"assignment-2/internal/handler/notifications"
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
-	"assignment-2/pkg/db"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -22,11 +21,12 @@ func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http
 
 func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	fmt.Println("req url: ", r.URL.Path)
 	if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
 	}
-	doc, err := db.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
+	doc, err := hc.DB.GetDocByID(id, model.REGCOLLECTION) //gets configuration for dashboard
 	if err != nil {
 		log.Println(err)
 		//TODO: do something else
@@ -35,12 +35,17 @@ func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Requ
 	m := doc.Data()
 	config := BuildConfig(m)
 
-	resp := hc.BuildDashboard(config)
+	resp, err := hc.BuildDashboard(config)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "could not build dashboard", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
 
-	notifications.TriggerRelevantWebhooks(config.IsoCode, INVOKEDASHBOARD)
+	hc.TriggerRelevantWebhooks(config.IsoCode, INVOKEDASHBOARD)
 }
 
 func BuildConfig(mp map[string]interface{}) model.Configuration {
@@ -53,7 +58,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 
 	feats := mp["Feature"].(map[string]interface{})
 	config.Feature.Temperature = feats["Temperature"].(bool)
-	config.Feature.Precipiation = feats["Precipiation"].(bool)
+	config.Feature.Precipitation = feats["Precipitation"].(bool)
 	config.Feature.Capital = feats["Capital"].(bool)
 	config.Feature.Coordinates = feats["Coordinates"].(bool)
 	config.Feature.Population = feats["Population"].(bool)
@@ -67,7 +72,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 	return config
 }
 
-func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashboard {
+func (hc *HandlerContext) BuildDashboard(config model.Configuration) (model.Dashboard, error) {
 	dash := model.Dashboard{
 		Country:       config.Country,
 		IsoCode:       config.IsoCode,
@@ -80,30 +85,42 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	//so in the case when we do that, oneInstance points to the single entry in the array
 	features := config.Feature
 
-	res := &http.Response{}
-	var err error
+	tmp, ok := hc.CountriesCache.Get(config.IsoCode)
+	if !ok { //search with country name instead when isocode is omitted
+		if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
+			res, err := hc.Client.Get(COUNTRIESAPI + "/name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
+			if err != nil {
+				log.Println(err)
 
-	//TODO: implement caching on countries responses
-	//search with country name instead when isocode is omitted
-	if dash.IsoCode == "" { //can do this because validation on registrations does not allow both values to be omitted
-		res, err = hc.Client.Get(COUNTRIESAPI + "/name/" + dash.Country + "?fields=population,area,capital,cca2,name,currencies,latlng")
-	} else {
-		res, err = hc.Client.Get(COUNTRIESAPI + "/alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
-	}
-	if err != nil {
-		log.Println(err)
-		//TODO: something else here
-	}
+				return model.Dashboard{}, err
+			}
+			err = customjson.Decode(res.Body, &countryRes)
+			if err != nil {
+				log.Println(err)
 
-	if dash.IsoCode == "" {
-		err = customjson.Decode(res.Body, &countryRes)
-	} else {
-		err = customjson.Decode(res.Body, &oneInstance)
+				return model.Dashboard{}, err
+			}
+			res.Body.Close()
+		} else {
+			res, err := hc.Client.Get(COUNTRIESAPI + "/alpha/" + dash.IsoCode + "?fields=population,area,capital,cca2,name,currencies,latlng")
+			if err != nil {
+				log.Println(err)
+
+				return model.Dashboard{}, err
+			}
+			err = customjson.Decode(res.Body, &oneInstance)
+			if err != nil {
+				log.Println(err)
+
+				return model.Dashboard{}, err
+			}
+			res.Body.Close()
+		}
+
+		hc.CountriesCache.Put(oneInstance.IsoCode, countryRes[0]) //caching the instance because it did not exist in the cache
+		tmp = countryRes[0]
 	}
-	if err != nil {
-		log.Println(err)
-		//TODO: handle error
-	}
+	countryRes[0] = tmp.(model.CountriesAPIResponse)
 
 	baseCur := "" //used when requesting currency
 	for key := range oneInstance.Mp {
@@ -127,8 +144,6 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 	dash.Feats.Coordinates["lat"] = oneInstance.Latlng[0]
 	dash.Feats.Coordinates["lon"] = oneInstance.Latlng[1]
 
-	res.Body.Close()
-
 	if len(features.TargetCurrencies) > 0 {
 		tmp := struct {
 			Result string             `json:"result"`
@@ -137,7 +152,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		res, err := hc.Client.Get(CURRENCYAPI + "/" + baseCur)
 		if err != nil {
 			log.Println(err)
-			//TODO: handle error
+			return model.Dashboard{}, err
 		}
 		err = customjson.Decode[struct {
 			Result string             `json:"result"`
@@ -162,7 +177,7 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		res.Body.Close()
 	}
 
-	if features.Precipiation || features.Temperature {
+	if features.Precipitation || features.Temperature {
 		tmp := struct {
 			Current map[string]interface{} `json:"current"`
 		}{}
@@ -182,8 +197,8 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 			//TODO: handle error
 		}
 
-		if features.Precipiation {
-			dash.Feats.Precipiation = tmp.Current["precipitation"].(float64)
+		if features.Precipitation {
+			dash.Feats.Precipitation = tmp.Current["precipitation"].(float64)
 		}
 		if features.Temperature {
 			dash.Feats.Temperature = tmp.Current["temperature_2m"].(float64)
@@ -195,5 +210,5 @@ func (hc *HandlerContext) BuildDashboard(config model.Configuration) model.Dashb
 		dash.Feats.Coordinates = map[string]float64{}
 	}
 
-	return dash
+	return dash, nil
 }
