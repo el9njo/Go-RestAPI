@@ -8,10 +8,10 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"strings"
 	"time"
 )
 
-<<<<<<< internal/handler/notifications.go
 // Function written by Torgrim Thorsen
 // initialize the package
 func init() {
@@ -31,7 +31,6 @@ func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *h
 		hc.handleNotificationsPost(w, r)
 	case http.MethodDelete:
 		hc.handleNotificationsDelete(w, r)
->>>>>>> internal/handler/notifications.go
 	default:
 		{
 			output := "Method not allowed, use one of the following methods:\n"
@@ -41,32 +40,28 @@ func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *h
 	}
 }
 
-<<<<<<< internal/handler/notifications.go
 func (hc *HandlerContext) handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		output, err := hc.getWithId(id)
+		output, err := hc.getNotificationsWithId(id)
 		if err != nil {
 			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		output, err := hc.getWithoutId()
+		output, err := hc.getNotificationsWithoutId()
 		if err != nil {
 			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
->>>>>>> internal/handler/notifications.go
 		customjson.Encode[[]model.WebhookRegistration](w, &output)
 	}
 }
 
-<<<<<<< internal/handler/notifications.go
 func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http.Request) {
->>>>>>> internal/handler/notifications.go
 	webhook := model.WebhookRegistration{}
 	err := customjson.Decode(r.Body, &webhook)
 	if err != nil {
@@ -78,7 +73,6 @@ func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http
 		return
 	}
 
-<<<<<<< internal/handler/notifications.go
 	webhook.Id = GenerateUID(15)
 
 	_, err = hc.DB.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, webhook.Id)
@@ -87,7 +81,6 @@ func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http
 		return
 	}
 
->>>>>>> internal/handler/notifications.go
 	outputId := struct {
 		Id string `json:"id"`
 	}{
@@ -101,10 +94,8 @@ func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http
 	}](w, &outputId)
 }
 
-<<<<<<< internal/handler/notifications.go
 func (hc *HandlerContext) handleNotificationsDelete(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
->>>>>>> internal/handler/notifications.go
 
 	if id != "" {
 		err := hc.DB.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
@@ -143,10 +134,8 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) 
 	}
 }
 
-<<<<<<< internal/handler/notifications.go
 func (hc *HandlerContext) getNotificationsWithId(id string) (model.WebhookRegistration, error) {
 	webhook, err := hc.DB.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
->>>>>>> internal/handler/notifications.go
 	if err != nil {
 		return model.WebhookRegistration{}, err
 	}
@@ -156,10 +145,8 @@ func (hc *HandlerContext) getNotificationsWithId(id string) (model.WebhookRegist
 	return output, nil
 }
 
-<<<<<<< internal/handler/notifications.go
 func (hc *HandlerContext) getNotificationsWithoutId() ([]model.WebhookRegistration, error) {
 	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
->>>>>>> internal/handler/notifications.go
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +199,6 @@ func checkEvent(event string) bool {
 	}
 }
 
-<<<<<<< internal/handler/notifications.go
 // Function written by Torgrim Thorsen:
 
 // GenerateUID returns a Unique Identifier that is 'n' long
@@ -225,5 +211,4 @@ func GenerateUID(n int) string {
 	}
 	// concatenate the slice to string
 	return string(b)
->>>>>>> internal/handler/notifications.go
 }
