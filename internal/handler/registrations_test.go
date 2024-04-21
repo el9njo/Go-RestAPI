@@ -5,6 +5,7 @@ import (
 	"assignment-2/pkg/customjson"
 	"bytes"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -130,11 +131,12 @@ func TestRegistrationsGet(t *testing.T) {
 			},
 		},
 	}
-	endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultRegistrationHandler))
+	url := REGPATH
 	ww := httptest.NewRecorder()
-	req, _ := http.NewRequest(http.MethodGet, endpoint.URL, nil)
+	req := httptest.NewRequest(http.MethodGet, url, nil)
 
-	hc.DefaultRegistrationHandler(ww, req)
+	mux.ServeHTTP(ww, req)
+	log.Println()
 	got := []model.Configuration{}
 	customjson.Decode(ww.Body, &got)
 
@@ -211,12 +213,13 @@ func TestRegistrationsPost(t *testing.T) {
 			},
 		},
 	}
-	endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultRegistrationHandler))
+	url := REGPATH
 	body, _ := json.Marshal(config)
-	req, _ := http.NewRequest(http.MethodPost, endpoint.URL, bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
 	ww := httptest.NewRecorder()
 
-	hc.DefaultRegistrationHandler(ww, req)
+	mux.ServeHTTP(ww, req)
+
 	got := struct {
 		Id         int64     `json:"id"`
 		LastChange time.Time `json:"lastChange"`
@@ -225,7 +228,7 @@ func TestRegistrationsPost(t *testing.T) {
 		Id         int64     `json:"id"`
 		LastChange time.Time `json:"lastChange"`
 	}](ww.Body, &got)
-	
+
 	if got.Id != expected.Id {
 		t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
 	}
@@ -249,12 +252,12 @@ func TestRegistrationsPut(t *testing.T) {
 			},
 		},
 	}
-	endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultRegistrationHandler))
+	url := REGPATH + "2"
 	body, _ := json.Marshal(putConfig)
-	req, _ := http.NewRequest(http.MethodPut, endpoint.URL, bytes.NewBuffer(body))
+	req := httptest.NewRequest(http.MethodPut, url, bytes.NewBuffer(body))
 	ww := httptest.NewRecorder()
 
-	hc.DefaultRegistrationHandler(ww, req)
+	mux.ServeHTTP(ww, req)
 
 	if ww.Result().StatusCode != http.StatusNoContent {
 		t.Errorf("Expected status code: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
@@ -262,12 +265,12 @@ func TestRegistrationsPut(t *testing.T) {
 }
 
 func TestRegistrationsDelete(t *testing.T) {
-	id := "/2"
-	endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultRegistrationHandler))
-	req, _ := http.NewRequest(http.MethodDelete, endpoint.URL+id, nil) 
+	url := REGPATH + "/2"
+
+	req := httptest.NewRequest(http.MethodDelete, url, nil)
 	ww := httptest.NewRecorder()
 
-	hc.DefaultRegistrationHandler(ww, req)
+	mux.ServeHTTP(ww, req)
 	if ww.Result().StatusCode != http.StatusNoContent {
 		t.Log(ww.Body.String())
 		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)

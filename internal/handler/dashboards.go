@@ -20,7 +20,7 @@ func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http
 
 func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
+		if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
 	}
