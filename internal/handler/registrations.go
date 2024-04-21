@@ -13,7 +13,7 @@ func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *h
 
 	switch r.Method {
 	case http.MethodGet:
-		hc.handleDashboardGet(w, r)
+		hc.handleRegistrationsGet(w, r)
 	case http.MethodPost:
 		hc.handlePost(w, r)
 	case http.MethodPut:
@@ -31,7 +31,7 @@ func (hc *HandlerContext) DefaultRegistrationHandler(w http.ResponseWriter, r *h
 	}
 }
 
-func (hc *HandlerContext) handleDashboardGet(w http.ResponseWriter, r *http.Request) {
+func (hc *HandlerContext) handleRegistrationsGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 	if id != "" {
@@ -88,8 +88,7 @@ func (hc *HandlerContext) handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		return
 	}
-
-	hc.TriggerRelevantWebhooks(config.IsoCode, "REGISTER")
+	hc.TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG, time.Now())
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	tmp := struct {
@@ -112,10 +111,6 @@ func (hc *HandlerContext) handlePut(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "provide an id for the endpoint, or use "+http.MethodPost+" to add new config", http.StatusBadRequest)
 		return
 	}
-	if !hc.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
 	newConfig := model.Configuration{}
 	err := customjson.Decode(r.Body, &newConfig)
 	if err != nil {
@@ -131,7 +126,7 @@ func (hc *HandlerContext) handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), "CHANGE")
+	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG, time.Now())
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
@@ -209,12 +204,8 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 
 func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !hc.CheckId(id, model.REGCOLLECTION) {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
-		return
-	}
 	isoCode := hc.getIsoCodeFromDoc(id)
-	hc.TriggerRelevantWebhooks(isoCode, "DELETE")
+	hc.TriggerRelevantWebhooks(isoCode, DELETECONFIG, time.Now())
 
 	err := hc.DB.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {

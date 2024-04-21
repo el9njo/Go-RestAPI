@@ -3,6 +3,7 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -20,6 +21,7 @@ func (hc *HandlerContext) DefaultDashboardHandler(w http.ResponseWriter, r *http
 
 func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	fmt.Println("req url: ", r.URL.Path)
 	if id == "" {
 		http.Error(w, "Need to provide endpoint with an id", http.StatusBadRequest)
 		return
@@ -43,6 +45,7 @@ func (hc *HandlerContext) HandleDashboardGet(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("content-type", "application/json")
 	customjson.Encode[model.Dashboard](w, &resp)
 
+	hc.TriggerRelevantWebhooks(config.IsoCode, INVOKEDASHBOARD, time.Now())
 }
 
 func BuildConfig(mp map[string]interface{}) model.Configuration {
@@ -55,7 +58,7 @@ func BuildConfig(mp map[string]interface{}) model.Configuration {
 
 	feats := mp["Feature"].(map[string]interface{})
 	config.Feature.Temperature = feats["Temperature"].(bool)
-	config.Feature.Precipitation = feats["Precipiation"].(bool)
+	config.Feature.Precipitation = feats["Precipitation"].(bool)
 	config.Feature.Capital = feats["Capital"].(bool)
 	config.Feature.Coordinates = feats["Coordinates"].(bool)
 	config.Feature.Population = feats["Population"].(bool)

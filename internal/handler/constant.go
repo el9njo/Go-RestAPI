@@ -10,7 +10,12 @@ const DASHPATH = ROOTPATH + "dashboards/"
 const NOTIFPATH = ROOTPATH + "notifications/"
 const STATUSPATH = ROOTPATH + "status/"
 
-//Used as constants, but are changed during testing
+// Used as constants, but are changed during testing
 var COUNTRIESAPI = "http://129.241.150.113:8080/v3.1"
 var CURRENCYAPI = "http://129.241.150.113:9090/currency"
 var WEATHERAPI = "https://api.open-meteo.com/v1/forecast"
+
+const REGISTERCONFIG = "REGISTER"
+const CHANGECONFIG = "CHANGE"
+const DELETECONFIG = "DELETE"
+const INVOKEDASHBOARD = "INVOKE"

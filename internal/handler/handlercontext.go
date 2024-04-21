@@ -14,8 +14,8 @@ type HContext interface {
 */
 
 type HandlerContext struct {
-	Client customhttp.HTTPClient
-	DB     db.DBContext
+	Client         customhttp.HTTPClient
+	DB             db.DBContext
 	CountriesCache cache.Cache
 }
 

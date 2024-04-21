@@ -6,11 +6,21 @@ import (
 	"assignment-2/pkg/customjson"
 	"encoding/json"
 	"log"
+	"math/rand"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 )
+
+// Function written by Torgrim Thorsen
+// initialize the package
+func init() {
+	// Seed rand with time, making it nondeterministic
+	rand.New(rand.NewSource(time.Now().UnixNano()))
+}
+
+// Runes list of characters to use for ID
+var Runes = []rune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
 
 func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -35,14 +45,18 @@ func (hc *HandlerContext) handleNotificationsGet(w http.ResponseWriter, r *http.
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
-		if !hc.CheckId(id, model.NOTIFICATIONCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
+		output, err := hc.getNotificationsWithId(id)
+		if err != nil {
+			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		output := hc.getWithId(id)
 		customjson.Encode[model.WebhookRegistration](w, &output)
 	} else {
-		output := hc.getWithoutId()
+		output, err := hc.getNotificationsWithoutId()
+		if err != nil {
+			http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
 		customjson.Encode[[]model.WebhookRegistration](w, &output)
 	}
 }
@@ -58,17 +72,19 @@ func (hc *HandlerContext) handleNotificationsPost(w http.ResponseWriter, r *http
 		http.Error(w, "Invalid event", http.StatusBadRequest)
 		return
 	}
-	webhook.Id, err = hc.NextFreeId(model.NOTIFICATIONCOLLECTION)
+
+	webhook.Id = GenerateUID(15)
+
+	_, err = hc.DB.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, webhook.Id)
 	if err != nil {
 		http.Error(w, "Something went wrong: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	hc.DB.AddDocumentWithId(webhook, model.NOTIFICATIONCOLLECTION, strconv.Itoa(int(webhook.Id)))
 	outputId := struct {
 		Id string `json:"id"`
 	}{
-		Id: strconv.Itoa(int(webhook.Id)),
+		Id: webhook.Id,
 	}
 
 	w.Header().Set("content-Type", "application/json")
@@ -82,10 +98,6 @@ func (hc *HandlerContext) handleNotificationsDelete(w http.ResponseWriter, r *ht
 	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
 
 	if id != "" {
-		if !hc.CheckId(id, model.NOTIFICATIONCOLLECTION) {
-			http.Error(w, "Invalid ID", http.StatusBadRequest)
-			return
-		}
 		err := hc.DB.DeleteByID(id, model.NOTIFICATIONCOLLECTION)
 		if err != nil {
 			http.Error(w, "Error while trying to delete specified webhook", http.StatusInternalServerError)
@@ -97,7 +109,7 @@ func (hc *HandlerContext) handleNotificationsDelete(w http.ResponseWriter, r *ht
 	}
 }
 
-func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) {
+func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string, eventTime time.Time) {
 	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		log.Println("Error while fetching all webhooks from database")
@@ -108,29 +120,35 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) 
 		values := webhook.Data()
 
 		if country == values["Country"].(string) && event == values["Event"].(string) {
-			content := buildTriggerOutput(values)
-			customhttp.Post(values["Url"].(string), content)
+			content, er := buildTriggerOutput(values, eventTime)
+			if er != nil {
+				log.Println(er)
+				return
+			}
+			_, er = customhttp.Post(values["Url"].(string), content)
+			if er != nil {
+				log.Println(er)
+				return
+			}
 		}
 	}
 }
 
-func (hc *HandlerContext) getWithId(id string) model.WebhookRegistration {
+func (hc *HandlerContext) getNotificationsWithId(id string) (model.WebhookRegistration, error) {
 	webhook, err := hc.DB.GetDocByID(id, model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		return model.WebhookRegistration{}, err
 	}
 	values := webhook.Data()
 
 	output := buildWebhook(values)
-	return output
+	return output, nil
 }
 
-func (hc *HandlerContext) getWithoutId() []model.WebhookRegistration {
+func (hc *HandlerContext) getNotificationsWithoutId() ([]model.WebhookRegistration, error) {
 	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
-		log.Println(err)
-		//TODO: handle error
+		return nil, err
 	}
 	outputs := make([]model.WebhookRegistration, 0)
 	for _, webhook := range webhooks {
@@ -139,12 +157,12 @@ func (hc *HandlerContext) getWithoutId() []model.WebhookRegistration {
 		output := buildWebhook(values)
 		outputs = append(outputs, output)
 	}
-	return outputs
+	return outputs, nil
 }
 
 func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 	output := model.WebhookRegistration{
-		Id:      values["Id"].(int64),
+		Id:      values["Id"].(string),
 		Url:     values["Url"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
@@ -152,67 +170,45 @@ func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 	return output
 }
 
-func buildTriggerOutput(values map[string]interface{}) []byte {
+func buildTriggerOutput(values map[string]interface{}, eventTime time.Time) ([]byte, error) {
 	trigger := model.WebhookTrigger{
-		Id:      values["Id"].(int64),
+		Id:      values["Id"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
-		Time:    time.Now().String(),
+		Time:    eventTime.Format("20060102 15:04"),
 	}
-	content, _ := json.Marshal(trigger)
-	return content
+	content, err := json.Marshal(trigger)
+	if err != nil {
+		return nil, err
+	}
+	return content, nil
 }
 
 func checkEvent(event string) bool {
 	switch event {
-	case "REGISTER":
+	case REGISTERCONFIG:
 		return true
-	case "CHANGE":
+	case CHANGECONFIG:
 		return true
-	case "DELETE":
+	case DELETECONFIG:
 		return true
-	case "INVOKE":
+	case INVOKEDASHBOARD:
 		return true
 	default:
 		return false
 	}
 }
 
-func (hc *HandlerContext) CheckId(id string, collection string) bool {
-	webhooks, _ := hc.DB.GetAllInCollection(collection)
+// Function written by Torgrim Thorsen:
 
-	for _, webhook := range webhooks {
-		values := webhook.Data()
-		idInt, err := strconv.Atoi(id)
-		if err != nil {
-			return false
-		}
-		if int64(idInt) == values["Id"].(int64) {
-			return true
-		}
+// GenerateUID returns a Unique Identifier that is 'n' long
+func GenerateUID(n int) string {
+	// Make a slice that is 'n' long
+	b := make([]rune, n)
+	//loop through the slice and insert a random character at each index
+	for i := range b {
+		b[i] = Runes[rand.Intn(len(Runes))]
 	}
-	return false
-}
-
-func (hc *HandlerContext) NextFreeId(collection string) (int64, error) {
-	docs, err := hc.DB.GetAllInCollection(collection)
-	if err != nil {
-		return -1, err
-	}
-
-	i := 0
-	for _, doc := range docs {
-		values := doc.Data()
-		id := values["Id"].(int64)
-		newDocId := int64(i) + 1
-		if len(strconv.Itoa(int(newDocId))) < len(strconv.Itoa(int(id))) {
-			i--
-		} else if newDocId != id {
-			return newDocId, nil
-		}
-		i++
-	}
-	lastId := len(docs)
-	newDocId := int64(lastId) + 1
-	return newDocId, nil
+	// concatenate the slice to string
+	return string(b)
 }

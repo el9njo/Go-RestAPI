@@ -6,7 +6,7 @@ import (
 
 // representing a configuration of a dashboard
 type Configuration struct {
-	Id         int64     `json:"id,omitempty"`
+	Id         int64     `json:"id,omitempty" firestore:"id"`
 	Country    string    `json:"country,omitempty"`
 	IsoCode    string    `json:"isoCode,omitempty"`
 	Feature    Feature   `json:"feature,omitempty"`
@@ -62,7 +62,7 @@ type CountriesAPIResponse struct {
 }
 
 type WebhookRegistration struct {
-	Id      int64  `json:"id"`
+	Id      string `json:"id"`
 	Url     string `json:"url"`
 	Country string `json:"country"`
 	Event   string `json:"event"`
@@ -70,7 +70,7 @@ type WebhookRegistration struct {
 
 // representing information about webhook trigger
 type WebhookTrigger struct {
-	Id      int64  `json:"id"`
+	Id      string `json:"id"`
 	Country string `json:"country"`
 	Event   string `json:"event"`
 	Time    string `json:"time"`
