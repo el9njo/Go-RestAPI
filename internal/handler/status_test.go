@@ -9,7 +9,9 @@ import (
 	"time"
 )
 
+// TestStatusGet tests the GET request for the status endpoint to ensure it returns the correct status information.
 func TestStatusGet(t *testing.T) {
+	// Setting expected statuscodes and information for API´s and components.
 	expected := model.StatusResponse{
 		CountriesAPI:   200,
 		MeteoAPI:       200,
@@ -21,13 +23,14 @@ func TestStatusGet(t *testing.T) {
 	}
 
 	url := STATUSPATH
-	ww := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, url, nil)
+	ww := httptest.NewRecorder()                         // Creating a new recorder to capture HTTP responses.
+	req := httptest.NewRequest(http.MethodGet, url, nil) // Creating a new HTTP GET request for the status endpoint.
 
-	mux.ServeHTTP(ww, req)
-	got := model.StatusResponse{}
-	customjson.Decode(ww.Body, &got)
+	mux.ServeHTTP(ww, req)           // Using the HTTP mux to handle the test request and record the response.
+	got := model.StatusResponse{}    // Initializing an empty StatusResponse to hold the actual response.
+	customjson.Decode(ww.Body, &got) // Decoding the JSON response into the got structure.
 
+	// The following are assertions checking if the expected values match the actual response values:
 	if expected.CountriesAPI != got.CountriesAPI {
 		t.Errorf("Expected statuscode: %v, but got: %v", expected.CountriesAPI, got.CountriesAPI)
 	}
