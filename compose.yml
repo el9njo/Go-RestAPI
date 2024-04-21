@@ -1,0 +1,11 @@
+services:
+  app:
+    build:
+      context: .
+    tty: true
+    environment:
+      - ACCOUNT=${serviceAccount}
+    volumes:
+      - ./.secrets:/credentials:ro
+    ports:
+      - '8000:8080'
