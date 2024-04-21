@@ -3,6 +3,8 @@ package handler
 import (
 	"assignment-2/internal/model"
 	"assignment-2/pkg/customjson"
+	"bytes"
+	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -63,4 +65,39 @@ func TestNotificationsGet(t *testing.T) {
 	if expected[0].Event != got[0].Event {
 		t.Errorf("Expected Id: %v, but got: %v", expected[0].Event, got[0].Event)
 	}
+}
+
+func TestNotificationsPost(t *testing.T) {
+	id := MockGenerateUID()
+	expected := struct {
+		Id string `json:"id"`
+	}{
+		Id: id,
+	}
+	config := model.WebhookRegistration{
+		Url:     "https://webhook.site/5a7ba251-1c2d-4ae6-acc0-52df8101dd9b",
+		Country: "NO",
+		Event:   INVOKEDASHBOARD,
+	}
+	url := NOTIFPATH
+	body, _ := json.Marshal(config)
+	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
+	ww := httptest.NewRecorder()
+
+	mux.ServeHTTP(ww, req)
+
+	got := struct {
+		Id string `json:"id"`
+	}{}
+	customjson.Decode[struct {
+		Id string `json:"id"`
+	}](ww.Body, &got)
+
+	if got.Id != expected.Id {
+		t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
+	}
+}
+
+func MockGenerateUID() string {
+	return "bwurOwp85b06ljx"
 }
