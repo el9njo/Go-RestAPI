@@ -109,7 +109,7 @@ func (hc *HandlerContext) handleNotificationsDelete(w http.ResponseWriter, r *ht
 	}
 }
 
-func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) {
+func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string, eventTime time.Time) {
 	webhooks, err := hc.DB.GetAllInCollection(model.NOTIFICATIONCOLLECTION)
 	if err != nil {
 		log.Println("Error while fetching all webhooks from database")
@@ -120,7 +120,7 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string) 
 		values := webhook.Data()
 
 		if country == values["Country"].(string) && event == values["Event"].(string) {
-			content, er := buildTriggerOutput(values)
+			content, er := buildTriggerOutput(values, eventTime)
 			if er != nil {
 				log.Println(er)
 				return
@@ -170,12 +170,12 @@ func buildWebhook(values map[string]interface{}) model.WebhookRegistration {
 	return output
 }
 
-func buildTriggerOutput(values map[string]interface{}) ([]byte, error) {
+func buildTriggerOutput(values map[string]interface{}, eventTime time.Time) ([]byte, error) {
 	trigger := model.WebhookTrigger{
 		Id:      values["Id"].(string),
 		Country: values["Country"].(string),
 		Event:   values["Event"].(string),
-		Time:    time.Now().String(),
+		Time:    eventTime.Format("20060102 15:04"),
 	}
 	content, err := json.Marshal(trigger)
 	if err != nil {

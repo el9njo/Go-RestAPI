@@ -88,7 +88,7 @@ func (hc *HandlerContext) handlePost(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		return
 	}
-	hc.TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG)
+	hc.TriggerRelevantWebhooks(config.IsoCode, REGISTERCONFIG, time.Now())
 	w.Header().Set("content-type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	tmp := struct {
@@ -126,7 +126,7 @@ func (hc *HandlerContext) handlePut(w http.ResponseWriter, r *http.Request) {
 	newConfig.Id = m["Id"].(int64)
 	newConfig.LastChange = time.Now()
 
-	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG)
+	hc.TriggerRelevantWebhooks(m["IsoCode"].(string), CHANGECONFIG, time.Now())
 
 	if !ValidateJSON(newConfig) {
 		log.Println("Could not validate configuration")
@@ -205,7 +205,7 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	isoCode := hc.getIsoCodeFromDoc(id)
-	hc.TriggerRelevantWebhooks(isoCode, DELETECONFIG)
+	hc.TriggerRelevantWebhooks(isoCode, DELETECONFIG, time.Now())
 
 	err := hc.DB.DeleteByID(id, model.REGCOLLECTION)
 	if err != nil {
