@@ -14,11 +14,11 @@ var StartTime time.Time
 
 func (hc *HandlerContext) GetStatus(w http.ResponseWriter, r *http.Request) {
 	result := model.StatusResponse{}
-	setResult(&result, hc)
+	SetResult(&result, hc)
 	returnRequest(w, result)
 }
 
-func setResult(result *model.StatusResponse, hc *HandlerContext) {
+func SetResult(result *model.StatusResponse, hc *HandlerContext) {
 	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "/all")
 	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
 	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
