@@ -204,6 +204,11 @@ func mergeConfigurations(oldConfig, changedValues map[string]interface{}) map[st
 
 func (hc *HandlerContext) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	
+	if id == "" {
+		http.Error(w, "provide endpoint with id", http.StatusBadRequest)
+		return
+	}
 	isoCode := hc.getIsoCodeFromDoc(id)
 	hc.TriggerRelevantWebhooks(isoCode, DELETECONFIG, time.Now())
 

@@ -118,17 +118,18 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string, 
 
 	for _, webhook := range webhooks {
 		values := webhook.Data()
-
-		if country == values["Country"].(string) && event == values["Event"].(string) {
-			content, er := buildTriggerOutput(values, eventTime)
-			if er != nil {
-				log.Println(er)
-				return
-			}
-			_, er = customhttp.Post(values["Url"].(string), content)
-			if er != nil {
-				log.Println(er)
-				return
+		if test := values["Country"]; test != nil {
+			if country == values["Country"].(string) && event == values["Event"].(string) {
+				content, er := buildTriggerOutput(values, eventTime)
+				if er != nil {
+					log.Println(er)
+					return
+				}
+				_, er = customhttp.Post(values["Url"].(string), content)
+				if er != nil {
+					log.Println(er)
+					return
+				}
 			}
 		}
 	}

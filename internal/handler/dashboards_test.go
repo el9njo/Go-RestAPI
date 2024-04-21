@@ -20,8 +20,9 @@ type Test struct {
 	statusCode int
 }
 
-// var endpoint *httptest.Server
-//var client = http.Client{}
+var mainEndpoint *httptest.Server
+var mux = http.NewServeMux()
+//var client = mainEndpoint.Client()
 
 var servers []*httptest.Server
 
@@ -58,14 +59,28 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	creds, err := db.Init(false)
+	creds, err := db.Init(true)
 	if err != nil {
 		log.Println("Error initializing database connection: ", err)
 		return
 	}
 
-	hc = NewHandlerContext(creds, false)
+	hc = NewHandlerContext(creds, true)
+
+	model.REGCOLLECTION = "testregistrations"
+	model.NOTIFICATIONCOLLECTION = "testwebhooks"
+
+	mux.HandleFunc(REGPATH, hc.DefaultRegistrationHandler)
+	mux.HandleFunc(REGPATH+"{id}", hc.DefaultRegistrationHandler)
+	mux.HandleFunc(DASHPATH+"{id}", hc.HandleDashboardGet)
+
+	mainEndpoint = httptest.NewServer(mux)
+
 	m.Run()
+	mainEndpoint.Close()
+	for _, server := range servers {
+		server.Close()
+	}
 }
 
 func TestDefaultDashboardHandler(t *testing.T) {
@@ -93,46 +108,46 @@ func TestDefaultDashboardHandler(t *testing.T) {
 		statusCode: http.StatusOK,
 	}
 
-	test2 := Test{
-		name: "handler-test-wrong-method",
-		response: &model.Dashboard{},
-		statusCode: http.StatusNotImplemented,
-	}
-
 	t.Run(test.name, func(t *testing.T) {
-		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
 		ww := httptest.NewRecorder()
-		endpoint.URL += "/dashboard/v1/dashboards/35"
-		req, err := http.NewRequest(http.MethodGet, endpoint.URL, nil)
-		if err != nil {
-			t.Error(err)
-		}
+		url := "/dashboard/v1/dashboards/1"
+		req := httptest.NewRequest(http.MethodGet, url, nil)
 
-		hc.DefaultDashboardHandler(ww, req)
+		mux.ServeHTTP(ww, req)
 		dash := model.Dashboard{}
 
 		decoder := json.NewDecoder(ww.Body)
 		if err := decoder.Decode(&dash); err != nil {
-			t.Error("error decoding response")
+			t.Error("error decoding response: " + ww.Body.String())
 		}
 		if !reflect.DeepEqual(dash, test.response) {
 			if dash.LastRetrieval != test.response.LastRetrieval {
 				t.Log("Not a fail because lastRetrieval")
+			} else {
+				t.Errorf("Expected: %v, but got: %v", test.response, dash)
 			}
 		}
 	})
-
-	t.Run(test2.name, func(t *testing.T) {
-		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
-		ww := httptest.NewRecorder()	
-		req, _ := http.NewRequest(http.MethodPost, endpoint.URL, nil)
-
-		hc.DefaultDashboardHandler(ww, req)
-		if ww.Result().StatusCode != test2.statusCode {
-			t.Errorf("Expected status code: %v, but got: %v", test2.statusCode, ww.Result().StatusCode)
+	
+		test2 := Test{
+			name:       "handler-test-wrong-method",
+			response:   &model.Dashboard{},
+			statusCode: http.StatusNotImplemented,
 		}
-	})
+
+		t.Run(test2.name, func(t *testing.T) {
+			endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
+			ww := httptest.NewRecorder()
+			req, _ := http.NewRequest(http.MethodPost, endpoint.URL, nil)
+
+			hc.DefaultDashboardHandler(ww, req)
+			if ww.Result().StatusCode != test2.statusCode {
+				t.Errorf("Expected status code: %v, but got: %v", test2.statusCode, ww.Result().StatusCode)
+			}
+		})
+	
 }
+
 
 func TestBuildConfig(t *testing.T) {
 	mp := map[string]interface{}{

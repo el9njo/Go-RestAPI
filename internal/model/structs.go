@@ -6,7 +6,7 @@ import (
 
 // representing a configuration of a dashboard
 type Configuration struct {
-	Id         int64     `json:"id,omitempty" firestore:"id"`
+	Id         int64     `json:"id,omitempty"`
 	Country    string    `json:"country,omitempty"`
 	IsoCode    string    `json:"isoCode,omitempty"`
 	Feature    Feature   `json:"feature,omitempty"`
