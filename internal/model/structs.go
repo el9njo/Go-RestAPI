@@ -9,7 +9,7 @@ type Configuration struct {
 	Id         int64     `json:"id,omitempty"`
 	Country    string    `json:"country,omitempty"`
 	IsoCode    string    `json:"isoCode,omitempty"`
-	Feature    Feature   `json:"feature,omitempty"`
+	Feature    Feature   `json:"features,omitempty"`
 	LastChange time.Time `json:"lastChange,omitempty"`
 }
 
@@ -44,7 +44,7 @@ type Dashboard struct {
 
 type Feats struct {
 	Temperature      float64            `json:"temperature,omitempty"`
-	Precipitation     float64            `json:"precipitation,omitempty"`
+	Precipitation    float64            `json:"precipitation,omitempty"`
 	Capital          string             `json:"capital,omitempty"`
 	Coordinates      map[string]float64 `json:"coordinates,omitempty"`
 	Population       int                `json:"population,omitempty"`
