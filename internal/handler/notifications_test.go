@@ -101,3 +101,16 @@ func TestNotificationsPost(t *testing.T) {
 func MockGenerateUID() string {
 	return "bwurOwp85b06ljx"
 }
+
+func TestNotificationsDelete(t *testing.T) {
+	url := NOTIFPATH + "/bwurOwp85b06ljx"
+
+	req := httptest.NewRequest(http.MethodDelete, url, nil)
+	ww := httptest.NewRecorder()
+
+	mux.ServeHTTP(ww, req)
+	if ww.Result().StatusCode != http.StatusNoContent {
+		t.Log(ww.Body.String())
+		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
+	}
+}
