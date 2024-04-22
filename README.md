@@ -1,93 +1,262 @@
-# assignment-2
+# Assignment-2, PROG2005 - Cloud technologies
 
+## Table of contents
 
+- [Service](#service)
+- [Extras](#extras)
+- [Further work](#further-work)
 
-## Getting started
+## Service
+The service is hosted on `10.212.173.57:8000` through a docker container. The container itself is listening on port `8080`. It is available on the eduroam network, or through use of the VPN. The service stores data persistently, so data is protected from unforeseen restarts/reboots.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+The service offers information about different countries. Where you can decide for yourself which information you want displayed in json format. 
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+It offers 4 endpoints:
+- `/dashboard/v1/registrations/`
+- `/dashboard/v1/dashboards/`
+- `/dashboard/v1/notifications/`
+- `/dashboard/v1/status/`
 
-## Add your files
+### registrations
+This endpoint allows you to register a configuration for how you want your information displayed, and it offers functionality to see your registered registrations, by ID, or all of them.
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+Example POST request:
+`10.212.173.57:8000/dashboard/v1/registrations/`
+- with body as:
+```
+{
+   "country": "Norway",
+   "isoCode": "NO",
+   "features": {
+                  "temperature": true,
+                  "precipitation": true,
+                  "capital": true,
+                  "coordinates": true,
+                  "population": true,
+                  "area": false,
+                  "targetCurrencies": ["EUR", "USD", "SEK"]
+               }
+}
+```
+where country and isocode is the english country name, and isocode is the two-letter country code. specified by [countries codes](https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)
+
+features, is the list of features you want displayed on the country specified. The first boolean values represents whether it be displayed or not, and targetCurrencies, is the current exchange rate for the currency of the country, in this case NOK, to the specified currencies.
+
+RESPONSE:
+```
+{
+    "id": 1
+    "lastChange": "2024-02-29 12:31"
+}
+```
+We can use this ID to make changes, or display the configuration.
+
+Example GET request:
+`10.212.173.57:8000/dashboard/v1/registrations/1`
+
+RESPONSE:
+```
+{
+   "id": 1,
+   "country": "Norway",
+   "isoCode": "NO",
+   "features": {
+                  "temperature": true,
+                  "precipitation": true,
+                  "capital": true,
+                  "coordinates": true,
+                  "population": true,
+                  "area": false,
+                  "targetCurrencies": ["EUR", "USD", "SEK"]
+               },
+    "lastChange": "20240229 14:07"
+}
+```
+Example PUT request:
+`10.212.173.57:8000/dashboard/v1/registrations/1`
+With body:
+```
+{
+   "country": "Norway",
+   "isoCode": "NO",
+   "features": {
+                  "temperature": false,
+                  "precipitation": false,
+                  "capital": true,
+                  "coordinates": true,
+                  "population": true,
+                  "area": false,
+                  "targetCurrencies": ["EUR", "USD", "SEK"]
+               }
+}
+```
+temperature and precipiation are to be changed to `false`
+
+Or you can just make a PATCH request with body:
+```
+{
+    "features": {
+        "temperature": false,
+        "precipitation": false
+    }
+}
+```
+
+To these requests, the service responds with:
+- PUT: statuscode - No content
+- PATCH: statuscode - Accepted
+
+You can DELETE a configuration with the following request:
+
+method: `DELETE`
+`10.212.173.57:8000/dashboard/v1/registrations/1`
+
+With a response:
+status code: no content
+body: empty
+
+### dashboards
+We can now display the information about different countries.
+
+This endpoint only offers GET requests, with this URL schema: `10.212.173.57:8000/dashboard/v1/registrations/{id}`
+
+where id, (you guessed it) is the id of the stored configuration you can control with the [registrations](#registrations) endpoint.
+
+an example request looks like this:
+`GET` `10.212.173.57:8000/dashboard/v1/registrations/1`
+
+With a response body looking like this:
+```
+{
+   "country": "Norway",
+   "isoCode": "NO",
+   "features": {
+                  "temperature": -1.2,
+                  "precipitation": 0.80,
+                  "capital": "Oslo",
+                  "coordinates": {
+                                    "latitude": 62.0,
+                                    "longitude": 10.0
+                                 },
+                  "population": 5379475,
+                  "area": 323802.0,
+                  "targetCurrencies": {
+                                         "EUR": 0.087701435,  
+                                         "USD": 0.095184741, 
+                                         "SEK": 0.97827275
+                                       }
+               },
+    "lastRetrieval": "20240229 18:15"
+}
 
 ```
-cd existing_repo
-git remote add origin https://git.gvk.idi.ntnu.no/course/prog2005/prog2005-2024-workspace/espewo/assignment-2.git
-git branch -M main
-git push -uf origin main
+
+### notifications
+This endpoint registers webhooks, that the service makes a request to, whenever an event is triggered. The service currently supports these events:
+```
+REGISTER - webhook is invoked if a new configuration is registered
+
+CHANGE - webhook is invoked if configuration is modified
+
+DELETE - webhook is invoked if configuration is deleted
+
+INVOKE - webhook is invoked if dashboard is retrieved (i.e., populated with values)
 ```
 
-## Integrate with your tools
+you can register a new webhook like this:
+`POST` `/dashboard/v1/notifications/`
+with body:
+```
+{
+    "url": "https://localhost:8080/client/",
+    "country": "NO",
+    "event": "INVOKE"
+}
+```
+the "country" field is optional, if you want it to be triggered for all countries.
 
-- [ ] [Set up project integrations](https://git.gvk.idi.ntnu.no/course/prog2005/prog2005-2024-workspace/espewo/assignment-2/-/settings/integrations)
+RESPONSE:
+```
+{
+    "id": "OIdksUDwveiwe"
+}
+```
 
-## Collaborate with your team
+you can use this ID to either DELETE it entirely, or display it.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+`DELETE` `/dashboard/v1/notifications/{id}`
+where id is a registered id to an already existing webhook.
+RESPONSE:
 
-## Test and Deploy
+status code: no content.
 
-Use the built-in continuous integration in GitLab.
+Or display it, with:
+`GET` `/dashboard/v1/notifications/{id}`
+in this case id is optional, if you specify an id, then the service will respond with the webhook with the specified id. or if you want to display all of them you can omit id in the url.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+RESPONSE, with id:
+```
+{
+   "id": "OIdksUDwveiwe",
+   "url": "https://localhost:8080/client/",
+   "country": "NO",
+   "event": "INVOKE"
+}
 
-***
+```
+without specified id:
+```
+[
+    {
+        "id": "OIdksUDwveiwe",
+        "url": "https://localhost:8080/client/",
+        "country": "NO",
+        "event": "INVOKE"
+    },
+    ...
+]
+```
 
-# Editing this README
+when a webhook is triggered, the request will look like this:
+```
+method: POST
+Path: <url specified in the corresponding webhook registration>
+Content type: application/json
+```
+body:
+```
+{
+   "id": "OIdksUDwveiwe",
+   "country": "NO",
+   "event": "INVOKE",
+   "time": "20240223 06:23"      // time at which the event occurred
+}
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### status
+this endpoint monitors service availability. And sees whether the third-party dependencies are up and running.
 
-## Suggestions for a good README
+Only supported method is `GET` and the url to request is `/dashboard/v1/status/`
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+exemplary response body:
+```
+{
+    "countries_api": <http status code for *REST Countries API*>,
+    "meteo_api": <http status code for *Meteo API*>, 
+    "currency_api": <http status code for *Currency API*>,
+    "notification_db": <http status code for *Notification database*>,
+    "webhooks": <number of registered webhooks>,
+    "version": "v1",
+    "uptime": <time in seconds from the last service restart>
+}
+```
 
-## Name
-Choose a self-explaining name for your project.
+## Extras
+We are caching the responses from the countries_api, and are purging the cache every week. since this data is very static, and some things like coordinates, and area will never change. and values that might never change. But some information like population might change, so that is why we purge the cache, due to invalidated information.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+See README in assignment-1 if you are wondering more about how the caching is implemented.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Further work
+Want to implement more robustness to the service, and be less strict on the urls. for example trailing slashes are required to reach the endpoint.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+As per now during testing, we actually use firestore to test. With test collections in the database to mock the environment for production. This is simply because we struggled to figure out how to mock the responses from the database. We wanted to use dependency injection, and we have setup the database package for it. But we could not create a document and respond with what we wanted. So to actually be able to test the code, we decided to just use one dependency instead. 
