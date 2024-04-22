@@ -9,17 +9,18 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"testing"
 	"time"
+	"reflect"
 )
+
 
 func TestBuildWebhookRegistration(t *testing.T) {
 	webhookBody := map[string]interface{}{
 		"Id":      "bwurOwp85b06ljx",
 		"Url":     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
 		"Country": "NO",
-		"EVENT":   INVOKEDASHBOARD,
+		"Event":   INVOKEDASHBOARD,
 	}
 
 	expectedWebhook := model.WebhookRegistration{
@@ -36,6 +37,7 @@ func TestBuildWebhookRegistration(t *testing.T) {
 	}
 }
 
+
 func TestNotificationsGet(t *testing.T) {
 	expected := []model.WebhookRegistration{
 		{
@@ -51,7 +53,7 @@ func TestNotificationsGet(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, url, nil)
 
 	mux.ServeHTTP(ww, req)
-	log.Println()
+	log.Println(ww.Body.String())
 	got := []model.WebhookRegistration{}
 	customjson.Decode(ww.Body, &got)
 
@@ -163,7 +165,7 @@ func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
 				}
 
 				got := model.WebhookTrigger{}
-				err := customjson.Decode[model.WebhookTrigger](res, &got)
+				err := customjson.Decode[model.WebhookTrigger](res.Body, &got)
 				if err != nil {
 					log.Println(err)
 					return

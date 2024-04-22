@@ -41,7 +41,7 @@ func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *h
 }
 
 func (hc *HandlerContext) handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
+	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {

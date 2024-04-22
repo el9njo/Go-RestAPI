@@ -73,7 +73,8 @@ func TestMain(m *testing.M) {
 	mux.HandleFunc(REGPATH, hc.DefaultRegistrationHandler)
 	mux.HandleFunc(REGPATH+"{id}", hc.DefaultRegistrationHandler)
 	mux.HandleFunc(DASHPATH+"{id}", hc.HandleDashboardGet)
-
+	mux.HandleFunc(NOTIFPATH,hc.DefaultNotificationHandler)
+	mux.HandleFunc(NOTIFPATH+"{id}",hc.DefaultNotificationHandler)
 	mainEndpoint = httptest.NewServer(mux)
 
 	m.Run()
