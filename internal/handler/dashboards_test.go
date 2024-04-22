@@ -78,8 +78,6 @@ func TestMain(m *testing.M) {
 	mux.HandleFunc(NOTIFPATH+"{id}", hc.DefaultNotificationHandler)
 	mainEndpoint = httptest.NewServer(mux)
 
-	mainEndpoint = httptest.NewServer(mux)
-
 	m.Run()
 	mainEndpoint.Close()
 	for _, server := range servers {

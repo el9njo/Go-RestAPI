@@ -15,79 +15,6 @@ import (
 
 var idForTest string
 
-func TestNotificationsPost(t *testing.T) {
-	config := model.WebhookRegistration{
-		Url:     WEBHOOKCLIENTENDPOINT,
-		Country: "NO",
-		Event:   INVOKEDASHBOARD,
-	}
-	url := NOTIFPATH
-	body, _ := json.Marshal(config)
-	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
-	ww := httptest.NewRecorder()
-
-	mux.ServeHTTP(ww, req)
-
-	got := struct {
-		Id string `json:"id"`
-	}{}
-
-	customjson.Decode[struct {
-		Id string `json:"id"`
-	}](ww.Body, &got)
-
-	fmt.Println(got.Id)
-
-	if got.Id == "" {
-		t.Errorf("Got id: %v, but expected id to not be empty", got.Id)
-	}
-	if len(got.Id) != 15 {
-		t.Errorf("Got id with length of: %v, but expected id with length of: %v", len(got.Id), 15)
-	}
-	idForTest = got.Id
-}
-
-func TestNotificationsGet(t *testing.T) {
-	expected := []model.WebhookRegistration{
-		{
-			Id:      "vyyxTBoHw7E5YJZ",
-			Url:     WEBHOOKCLIENTENDPOINT,
-			Country: "NO",
-			Event:   INVOKEDASHBOARD,
-		},
-	}
-
-	url := NOTIFPATH
-	ww := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, url, nil)
-
-	mux.ServeHTTP(ww, req)
-	log.Println()
-	got := []model.WebhookRegistration{}
-	customjson.Decode(ww.Body, &got)
-
-	if expected[0].Id != got[0].Id {
-		t.Errorf("Expected Id: %v, but got: %v", expected[0].Id, got[0].Id)
-	}
-	if expected[0].Url != got[0].Url {
-		t.Errorf("Expected Id: %v, but got: %v", expected[0].Url, got[0].Url)
-	}
-	if expected[0].Country != got[0].Country {
-		t.Errorf("Expected Id: %v, but got: %v", expected[0].Country, got[0].Country)
-	}
-	if expected[0].Event != got[0].Event {
-		t.Errorf("Expected Id: %v, but got: %v", expected[0].Event, got[0].Event)
-	}
-}
-
-func MockGenerateUID() string {
-	return "bwurOwp85b06ljx"
-}
-
-func MockTimeDotNow() time.Time {
-	return time.Date(2024, 02, 23, 06, 23, 25, 13, time.Local)
-}
-
 func TestBuildWebhook(t *testing.T) {
 	expected := model.WebhookRegistration{
 		Id:      "bwurOwp85b06ljx",
@@ -142,6 +69,79 @@ func TestBuildTriggerOutput(t *testing.T) {
 	}
 }
 
+func TestNotificationsPost(t *testing.T) {
+	config := model.WebhookRegistration{
+		Url:     WEBHOOKCLIENTENDPOINT,
+		Country: "NO",
+		Event:   INVOKEDASHBOARD,
+	}
+	url := NOTIFPATH
+	body, _ := json.Marshal(config)
+	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
+	ww := httptest.NewRecorder()
+
+	mux.ServeHTTP(ww, req)
+
+	got := struct {
+		Id string `json:"id"`
+	}{}
+
+	customjson.Decode[struct {
+		Id string `json:"id"`
+	}](ww.Body, &got)
+
+	fmt.Println(got.Id)
+
+	if got.Id == "" {
+		t.Errorf("Got id: %v, but expected id to not be empty", got.Id)
+	}
+	if len(got.Id) != 15 {
+		t.Errorf("Got id with length of: %v, but expected id with length of: %v", len(got.Id), 15)
+	}
+	idForTest = got.Id
+}
+
+func TestNotificationsGet(t *testing.T) {
+	expected := []model.WebhookRegistration{
+		{
+			Id:      "vyyxTBoHw7E5YJZ",
+			Url:     WEBHOOKCLIENTENDPOINT,
+			Country: "NO",
+			Event:   INVOKEDASHBOARD,
+		},
+	}
+
+	url := NOTIFPATH
+	ww := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, url, nil)
+
+	mux.ServeHTTP(ww, req)
+	log.Println(ww.Body.String())
+	got := []model.WebhookRegistration{}
+	customjson.Decode(ww.Body, &got)
+
+	if expected[0].Id != got[0].Id {
+		t.Errorf("Expected Id: %v, but got: %v", expected[0].Id, got[0].Id)
+	}
+	if expected[0].Url != got[0].Url {
+		t.Errorf("Expected Id: %v, but got: %v", expected[0].Url, got[0].Url)
+	}
+	if expected[0].Country != got[0].Country {
+		t.Errorf("Expected Id: %v, but got: %v", expected[0].Country, got[0].Country)
+	}
+	if expected[0].Event != got[0].Event {
+		t.Errorf("Expected Id: %v, but got: %v", expected[0].Event, got[0].Event)
+	}
+}
+
+func MockGenerateUID() string {
+	return "bwurOwp85b06ljx"
+}
+
+func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
+
+}
+
 func TestNotificationsDelete(t *testing.T) {
 	id := idForTest
 	url := NOTIFPATH + id
@@ -154,4 +154,8 @@ func TestNotificationsDelete(t *testing.T) {
 		t.Log(ww.Body.String())
 		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
 	}
+}
+
+func MockTimeDotNow() time.Time {
+	return time.Date(2024, 02, 23, 06, 23, 25, 13, time.Local)
 }
