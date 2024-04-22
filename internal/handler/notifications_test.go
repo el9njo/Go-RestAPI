@@ -190,3 +190,57 @@ func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
 func MockTimeDotNow() time.Time {
 	return time.Date(2024, 02, 23, 06, 23, 25, 13, time.Local)
 }
+
+func TestBuildWebhook(t *testing.T) {
+	expected := model.WebhookRegistration{
+		Id:      "bwurOwp85b06ljx",
+		Url:     WEBHOOKCLIENTENDPOINT,
+		Country: "NO",
+		Event:   INVOKEDASHBOARD,
+	}
+
+	testWebhook := map[string]interface{}{
+		"Id":      "bwurOwp85b06ljx",
+		"Url":     WEBHOOKCLIENTENDPOINT,
+		"Country": "NO",
+		"Event":   INVOKEDASHBOARD,
+	}
+
+	got := buildWebhook(testWebhook)
+
+	if got.Id != expected.Id {
+		t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
+	}
+	if got.Url != expected.Url {
+		t.Errorf("Expected Id: %v, but got: %v", expected.Url, got.Url)
+	}
+	if got.Country != expected.Country {
+		t.Errorf("Expected Id: %v, but got: %v", expected.Country, got.Country)
+	}
+	if got.Event != expected.Event {
+		t.Errorf("Expected Id: %v, but got: %v", expected.Event, got.Event)
+	}
+}
+
+func TestBuildTriggerOutput(t *testing.T) {
+	expected := model.WebhookTrigger{
+		Id:      "bwurOwp85b06ljx",
+		Country: "NO",
+		Event:   INVOKEDASHBOARD,
+		Time:    MockTimeDotNow().Format("20060102 15:04"),
+	}
+
+	testWebhookTrigger := map[string]interface{}{
+		"Id":      "bwurOwp85b06ljx",
+		"Country": "NO",
+		"Event":   INVOKEDASHBOARD,
+	}
+
+	got, _ := buildTriggerOutput(testWebhookTrigger, MockTimeDotNow())
+
+	content, _ := json.Marshal(expected)
+
+	if !bytes.Equal(got, content) {
+		t.Errorf("Expected Id: %v, but got: %v", content, got)
+	}
+}
