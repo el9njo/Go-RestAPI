@@ -22,6 +22,7 @@ type Test struct {
 
 var mainEndpoint *httptest.Server
 var mux = http.NewServeMux()
+
 //var client = mainEndpoint.Client()
 
 var servers []*httptest.Server
@@ -73,6 +74,9 @@ func TestMain(m *testing.M) {
 	mux.HandleFunc(REGPATH, hc.DefaultRegistrationHandler)
 	mux.HandleFunc(REGPATH+"{id}", hc.DefaultRegistrationHandler)
 	mux.HandleFunc(DASHPATH+"{id}", hc.HandleDashboardGet)
+	mux.HandleFunc(NOTIFPATH, hc.DefaultNotificationHandler)
+	mux.HandleFunc(NOTIFPATH+"{id}", hc.DefaultNotificationHandler)
+	mainEndpoint = httptest.NewServer(mux)
 
 	mainEndpoint = httptest.NewServer(mux)
 
@@ -128,26 +132,25 @@ func TestDefaultDashboardHandler(t *testing.T) {
 			}
 		}
 	})
-	
-		test2 := Test{
-			name:       "handler-test-wrong-method",
-			response:   &model.Dashboard{},
-			statusCode: http.StatusNotImplemented,
+
+	test2 := Test{
+		name:       "handler-test-wrong-method",
+		response:   &model.Dashboard{},
+		statusCode: http.StatusNotImplemented,
+	}
+
+	t.Run(test2.name, func(t *testing.T) {
+		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
+		ww := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, endpoint.URL, nil)
+
+		hc.DefaultDashboardHandler(ww, req)
+		if ww.Result().StatusCode != test2.statusCode {
+			t.Errorf("Expected status code: %v, but got: %v", test2.statusCode, ww.Result().StatusCode)
 		}
+	})
 
-		t.Run(test2.name, func(t *testing.T) {
-			endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
-			ww := httptest.NewRecorder()
-			req, _ := http.NewRequest(http.MethodPost, endpoint.URL, nil)
-
-			hc.DefaultDashboardHandler(ww, req)
-			if ww.Result().StatusCode != test2.statusCode {
-				t.Errorf("Expected status code: %v, but got: %v", test2.statusCode, ww.Result().StatusCode)
-			}
-		})
-	
 }
-
 
 func TestBuildConfig(t *testing.T) {
 	mp := map[string]interface{}{

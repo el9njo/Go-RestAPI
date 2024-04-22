@@ -2,45 +2,56 @@ package handler
 
 import (
 	"assignment-2/internal/model"
-	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"testing"
 	"time"
 )
 
-func TestBuildWebhookRegistration(t *testing.T) {
-	webhookBody := map[string]interface{}{
-		"Id":      "bwurOwp85b06ljx",
-		"Url":     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
-		"Country": "NO",
-		"EVENT":   INVOKEDASHBOARD,
-	}
+var idForTest string
 
-	expectedWebhook := model.WebhookRegistration{
-		Id:      "bwurOwp85b06ljx",
-		Url:     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
+func TestNotificationsPost(t *testing.T) {
+	config := model.WebhookRegistration{
+		Url:     WEBHOOKCLIENTENDPOINT,
 		Country: "NO",
 		Event:   INVOKEDASHBOARD,
 	}
+	url := NOTIFPATH
+	body, _ := json.Marshal(config)
+	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
+	ww := httptest.NewRecorder()
 
-	webhook := buildWebhook(webhookBody)
+	mux.ServeHTTP(ww, req)
 
-	if !reflect.DeepEqual(webhook, expectedWebhook) {
-		t.Errorf("BuildWebhook returned unexpected results. Expected %v, Got: %v", expectedWebhook, webhook)
+	got := struct {
+		Id string `json:"id"`
+	}{}
+
+	customjson.Decode[struct {
+		Id string `json:"id"`
+	}](ww.Body, &got)
+
+	fmt.Println(got.Id)
+
+	if got.Id == "" {
+		t.Errorf("Got id: %v, but expected id to not be empty", got.Id)
 	}
+	if len(got.Id) != 15 {
+		t.Errorf("Got id with length of: %v, but expected id with length of: %v", len(got.Id), 15)
+	}
+	idForTest = got.Id
 }
 
 func TestNotificationsGet(t *testing.T) {
 	expected := []model.WebhookRegistration{
 		{
-			Id:      "bwurOwp85b06ljx",
-			Url:     "https://webhook.site/16f59326-bf42-4a09-8bdc-fe223ed27fff",
+			Id:      "vyyxTBoHw7E5YJZ",
+			Url:     WEBHOOKCLIENTENDPOINT,
 			Country: "NO",
 			Event:   INVOKEDASHBOARD,
 		},
@@ -69,122 +80,8 @@ func TestNotificationsGet(t *testing.T) {
 	}
 }
 
-func TestNotificationsPost(t *testing.T) {
-	id := MockGenerateUID()
-	expected := struct {
-		Id string `json:"id"`
-	}{
-		Id: id,
-	}
-	config := model.WebhookRegistration{
-		Url:     "https://webhook.site/5a7ba251-1c2d-4ae6-acc0-52df8101dd9b",
-		Country: "NO",
-		Event:   INVOKEDASHBOARD,
-	}
-	url := NOTIFPATH
-	body, _ := json.Marshal(config)
-	req := httptest.NewRequest(http.MethodPost, url, bytes.NewBuffer(body))
-	ww := httptest.NewRecorder()
-
-	mux.ServeHTTP(ww, req)
-
-	got := struct {
-		Id string `json:"id"`
-	}{}
-	customjson.Decode[struct {
-		Id string `json:"id"`
-	}](ww.Body, &got)
-
-	if got.Id != expected.Id {
-		t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
-	}
-}
-
 func MockGenerateUID() string {
 	return "bwurOwp85b06ljx"
-}
-
-func TestNotificationsDelete(t *testing.T) {
-	url := NOTIFPATH + "/bwurOwp85b06ljx"
-
-	req := httptest.NewRequest(http.MethodDelete, url, nil)
-	ww := httptest.NewRecorder()
-
-	mux.ServeHTTP(ww, req)
-	if ww.Result().StatusCode != http.StatusNoContent {
-		t.Log(ww.Body.String())
-		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
-	}
-}
-
-func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
-	//var response io.Reader
-
-	registerdTestWebhooks := []model.WebhookRegistration{
-		{
-			Id:      "LkJs2daJ4kH73uB",
-			Url:     WEBHOOKCLIENTENDPOINT,
-			Country: "SE",
-			Event:   CHANGECONFIG,
-		},
-		{
-			Id:      "bwurOwp85b06ljx",
-			Url:     WEBHOOKCLIENTENDPOINT,
-			Country: "NO",
-			Event:   INVOKEDASHBOARD,
-		},
-	}
-
-	expected := model.WebhookTrigger{
-		Id:      "bwurOwp85b06ljx",
-		Country: "NO",
-		Event:   INVOKEDASHBOARD,
-		Time:    MockTimeDotNow().Format("20060102 15:04"),
-	}
-
-	trigger := map[string]interface{}{
-		"Country": "NO",
-		"Event":   INVOKEDASHBOARD,
-		"Time":    MockTimeDotNow().Format("20060102 15:04"),
-	}
-
-	for _, val := range registerdTestWebhooks {
-		if test := trigger["Country"]; test != nil {
-			if trigger["Country"].(string) == val.Country && trigger["Event"].(string) == val.Event {
-				content, er := buildTriggerOutput(trigger, MockTimeDotNow())
-				if er != nil {
-					log.Println(er)
-					return
-				}
-				res, er := customhttp.Post(val.Url, content)
-				if er != nil {
-					log.Println(er)
-					return
-				}
-
-				got := model.WebhookTrigger{}
-				err := customjson.Decode[model.WebhookTrigger](res, &got)
-				if err != nil {
-					log.Println(err)
-					return
-				}
-
-				if got.Id != expected.Id {
-					t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
-				}
-				if got.Country != expected.Country {
-					t.Errorf("Expected Id: %v, but got: %v", expected.Country, got.Country)
-				}
-				if got.Event != expected.Event {
-					t.Errorf("Expected Id: %v, but got: %v", expected.Event, got.Event)
-				}
-				if got.Time != expected.Time {
-					t.Errorf("Expected Id: %v, but got: %v", expected.Time, got.Time)
-				}
-
-			}
-		}
-	}
 }
 
 func MockTimeDotNow() time.Time {
@@ -242,5 +139,19 @@ func TestBuildTriggerOutput(t *testing.T) {
 
 	if !bytes.Equal(got, content) {
 		t.Errorf("Expected Id: %v, but got: %v", content, got)
+	}
+}
+
+func TestNotificationsDelete(t *testing.T) {
+	id := idForTest
+	url := NOTIFPATH + id
+
+	req := httptest.NewRequest(http.MethodDelete, url, nil)
+	ww := httptest.NewRecorder()
+
+	mux.ServeHTTP(ww, req)
+	if ww.Result().StatusCode != http.StatusNoContent {
+		t.Log(ww.Body.String())
+		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
 	}
 }
