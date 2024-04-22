@@ -32,22 +32,23 @@ func TestStatusGet(t *testing.T) {
 
 	// The following are assertions checking if the expected values match the actual response values:
 	if expected.CountriesAPI != got.CountriesAPI {
-		t.Errorf("Expected statuscode: %v, but got: %v", expected.CountriesAPI, got.CountriesAPI)
+		t.Errorf("Expected statuscode for CountriesAPI: %v, but got: %v", expected.CountriesAPI, got.CountriesAPI)
 	}
 	if expected.MeteoAPI != got.MeteoAPI {
-		t.Errorf("Expected stausecode: %v, but got: %v", expected.MeteoAPI, got.MeteoAPI)
+		t.Errorf("Expected statusecode for MeteoAPI: %v, but got: %v", expected.MeteoAPI, got.MeteoAPI)
 	}
 
 	if expected.CurrencyAPI != got.CurrencyAPI {
-		t.Errorf("Expected statuscode: %v, but got: %v", expected.CurrencyAPI, got.CurrencyAPI)
+		t.Errorf("Expected statuscode for CurrencyAPI: %v, but got: %v", expected.CurrencyAPI, got.CurrencyAPI)
 	}
 
 	if expected.NotificationDB != got.NotificationDB {
-		t.Errorf("Expected statuscode: %v, but got: %v", expected.NotificationDB, got.NotificationDB)
+		t.Errorf("Expected statuscode for NotificationDB: %v, but got: %v", expected.NotificationDB, got.NotificationDB)
 	}
 
 	if expected.Webhooks != got.Webhooks {
-		t.Errorf("Expected webhooks: %v, but got: %v", expected.Webhooks, got.Webhooks)
+		t.Errorf("Not really a fail since number of webhooks changes: \n"+
+			"Expected number of webhooks: %v, but got: %v", expected.Webhooks, got.Webhooks)
 	}
 
 	if expected.Version != got.Version {
