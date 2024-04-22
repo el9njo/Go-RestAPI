@@ -17,7 +17,7 @@ func TestStatusGet(t *testing.T) {
 		MeteoAPI:       200,
 		CurrencyAPI:    200,
 		NotificationDB: 200,
-		Webhooks:       0,
+		Webhooks:       hc.getWebhookCount(),
 		Version:        "v1",
 		Uptime:         time.Since(StartTime).Round(time.Millisecond * 10).Seconds(),
 	}
@@ -47,8 +47,7 @@ func TestStatusGet(t *testing.T) {
 	}
 
 	if expected.Webhooks != got.Webhooks {
-		t.Errorf("Not really a fail since number of webhooks changes: \n"+
-			"Expected number of webhooks: %v, but got: %v", expected.Webhooks, got.Webhooks)
+		t.Errorf("Expected number of webhooks: %v, but got: %v", expected.Webhooks, got.Webhooks)
 	}
 
 	if expected.Version != got.Version {
