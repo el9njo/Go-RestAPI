@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -116,7 +115,6 @@ func TestNotificationsGet(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, url, nil)
 
 	mux.ServeHTTP(ww, req)
-	log.Println(ww.Body.String())
 	got := []model.WebhookRegistration{}
 	customjson.Decode(ww.Body, &got)
 

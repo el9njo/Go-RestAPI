@@ -10,7 +10,8 @@ type Cache struct {
 	Cache        map[string]interface{}
 	Log          []string
 	cLock        sync.Mutex
-	lLock		 sync.Mutex	
+	lLock        sync.Mutex
+	Purge        sync.Mutex
 	SignalPurged chan bool
 }
 
@@ -44,6 +45,14 @@ func (c *Cache) Init() {
 	c.Log = make([]string, 0)
 	c.SignalPurged = make(chan bool)
 	c.cLock = sync.Mutex{}
+	go func() {
+		for {
+			time.Sleep(PURGEINTERVAL)
+			c.Purge.Lock()
+			c.PurgeCache(c.Cache)
+			c.Purge.Unlock()
+		}
+	}()
 }
 
 // Gets item from the cache, and logs the event
