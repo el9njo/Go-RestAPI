@@ -22,7 +22,7 @@ func (hc *HandlerContext) GetStatus(w http.ResponseWriter, r *http.Request) {
 // setResult populates the given StatusResponse with the status of APIs, database, and other components.
 func setResult(result *model.StatusResponse, hc *HandlerContext) {
 	result.CountriesAPI = getEndpointStatusCode(COUNTRIESAPI + "/name/norge")
-	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "nok")
+	result.CurrencyAPI = getEndpointStatusCode(CURRENCYAPI + "NOK")
 	result.MeteoAPI = getEndpointStatusCode(WEATHERAPI)
 	result.NotificationDB = hc.checkDatabaseStatus()
 	result.Webhooks = hc.getWebhookCount()
