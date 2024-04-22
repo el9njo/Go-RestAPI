@@ -132,10 +132,6 @@ func TestNotificationsGet(t *testing.T) {
 	}
 }
 
-func MockGenerateUID() string {
-	return "bwurOwp85b06ljx"
-}
-
 func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
 	content := map[string]interface{}{
 		"Country": "NO",
