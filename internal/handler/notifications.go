@@ -130,6 +130,17 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string, 
 					log.Println(er)
 					return
 				}
+			} else if values["Country"].(string) == "" && event == values["Event"].(string) {
+				content, er := buildTriggerOutput(values, eventTime)
+				if er != nil {
+					log.Println(er)
+					return
+				}
+				_, er = customhttp.Post(values["Url"].(string), content)
+				if er != nil {
+					log.Println(er)
+					return
+				}
 			}
 		}
 	}
