@@ -139,7 +139,13 @@ func MockGenerateUID() string {
 }
 
 func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
+	content := map[string]interface{}{
+		"Country": "NO",
+		"Event":   INVOKEDASHBOARD,
+		"Time":    MockTimeDotNow(),
+	}
 
+	hc.TriggerRelevantWebhooks(content["Country"].(string), content["Event"].(string), content["Time"].(time.Time))
 }
 
 func TestNotificationsDelete(t *testing.T) {
