@@ -265,7 +265,7 @@ func TestRegistrationsPut(t *testing.T) {
 }
 
 func TestRegistrationsDelete(t *testing.T) {
-	url := REGPATH + "/2"
+	url := REGPATH + "2"
 
 	req := httptest.NewRequest(http.MethodDelete, url, nil)
 	ww := httptest.NewRecorder()
