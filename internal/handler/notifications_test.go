@@ -2,6 +2,7 @@ package handler
 
 import (
 	"assignment-2/internal/model"
+	"assignment-2/pkg/customhttp"
 	"assignment-2/pkg/customjson"
 	"bytes"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestBuildWebhookRegistration(t *testing.T) {
@@ -113,4 +115,78 @@ func TestNotificationsDelete(t *testing.T) {
 		t.Log(ww.Body.String())
 		t.Errorf("Expected statuscode: %v, but got: %v", http.StatusNoContent, ww.Result().StatusCode)
 	}
+}
+
+func TestNotificationsTriggerRelevantWebhooks(t *testing.T) {
+	//var response io.Reader
+
+	registerdTestWebhooks := []model.WebhookRegistration{
+		{
+			Id:      "LkJs2daJ4kH73uB",
+			Url:     WEBHOOKCLIENTENDPOINT,
+			Country: "SE",
+			Event:   CHANGECONFIG,
+		},
+		{
+			Id:      "bwurOwp85b06ljx",
+			Url:     WEBHOOKCLIENTENDPOINT,
+			Country: "NO",
+			Event:   INVOKEDASHBOARD,
+		},
+	}
+
+	expected := model.WebhookTrigger{
+		Id:      "bwurOwp85b06ljx",
+		Country: "NO",
+		Event:   INVOKEDASHBOARD,
+		Time:    MockTimeDotNow().Format("20060102 15:04"),
+	}
+
+	trigger := map[string]interface{}{
+		"Country": "NO",
+		"Event":   INVOKEDASHBOARD,
+		"Time":    MockTimeDotNow().Format("20060102 15:04"),
+	}
+
+	for _, val := range registerdTestWebhooks {
+		if test := trigger["Country"]; test != nil {
+			if trigger["Country"].(string) == val.Country && trigger["Event"].(string) == val.Event {
+				content, er := buildTriggerOutput(trigger, MockTimeDotNow())
+				if er != nil {
+					log.Println(er)
+					return
+				}
+				res, er := customhttp.Post(val.Url, content)
+				if er != nil {
+					log.Println(er)
+					return
+				}
+
+				got := model.WebhookTrigger{}
+				err := customjson.Decode[model.WebhookTrigger](res, &got)
+				if err != nil {
+					log.Println(err)
+					return
+				}
+
+				if got.Id != expected.Id {
+					t.Errorf("Expected Id: %v, but got: %v", expected.Id, got.Id)
+				}
+				if got.Country != expected.Country {
+					t.Errorf("Expected Id: %v, but got: %v", expected.Country, got.Country)
+				}
+				if got.Event != expected.Event {
+					t.Errorf("Expected Id: %v, but got: %v", expected.Event, got.Event)
+				}
+				if got.Time != expected.Time {
+					t.Errorf("Expected Id: %v, but got: %v", expected.Time, got.Time)
+				}
+
+			}
+		}
+	}
+}
+
+func MockTimeDotNow() time.Time {
+	return time.Date(2024, 02, 23, 06, 23, 25, 13, time.Local)
 }
