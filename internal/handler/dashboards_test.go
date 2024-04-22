@@ -139,12 +139,6 @@ func TestDefaultDashboardHandler(t *testing.T) {
 		statusCode: http.StatusNotImplemented,
 	}
 
-	test2 := Test{
-		name:       "handler-test-wrong-method",
-		response:   &model.Dashboard{},
-		statusCode: http.StatusNotImplemented,
-	}
-
 	t.Run(test2.name, func(t *testing.T) {
 		endpoint := httptest.NewServer(http.HandlerFunc(hc.DefaultDashboardHandler))
 		ww := httptest.NewRecorder()
