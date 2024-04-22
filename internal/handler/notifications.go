@@ -41,7 +41,7 @@ func (hc *HandlerContext) DefaultNotificationHandler(w http.ResponseWriter, r *h
 }
 
 func (hc *HandlerContext) handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.Split(r.URL.Path, "/")[4], " ")
+	id := r.PathValue("id")
 	w.Header().Set("content-type", "application/json")
 
 	if id != "" {
@@ -120,6 +120,17 @@ func (hc *HandlerContext) TriggerRelevantWebhooks(country string, event string, 
 		values := webhook.Data()
 		if test := values["Country"]; test != nil {
 			if country == values["Country"].(string) && event == values["Event"].(string) {
+				content, er := buildTriggerOutput(values, eventTime)
+				if er != nil {
+					log.Println(er)
+					return
+				}
+				_, er = customhttp.Post(values["Url"].(string), content)
+				if er != nil {
+					log.Println(er)
+					return
+				}
+			} else if values["Country"].(string) == "" && event == values["Event"].(string) {
 				content, er := buildTriggerOutput(values, eventTime)
 				if er != nil {
 					log.Println(er)
