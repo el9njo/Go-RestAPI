@@ -17,7 +17,7 @@ type Cache struct {
 
 const MAXENTRIES = 50
 const LOGLENGTH = 100
-const PURGEINTERVAL = time.Hour * 24
+const PURGEINTERVAL = (time.Hour * 24) * 7 // once every week
 
 //var purge = sync.Mutex{}
 
